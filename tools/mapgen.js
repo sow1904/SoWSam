@@ -216,6 +216,12 @@ for (const [la, lo, r] of PLAINS) {
   }
 }
 
+// The hidden 10 km grid the roads are found on (tools/grid-build.js).
+if (process.argv.includes("--grid")) {
+  if (!GEO) throw new Error("--grid needs --geo: the grid is laid on true latitude and longitude");
+  require("./grid-build.js")({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, LAKES, S, M, out });
+  process.exit(0);
+}
 // Ink and wash instead (tools/mapgen-ink.js).
 if (process.argv.includes("--ink")) {
   require("./mapgen-ink.js")({ W, H, P, land, h, dry, riversLL, LAKES, fbm, season, withPlaces, S, M, out, placeOf, lineOnly: process.argv.includes("--lines"), control: process.argv.includes("--control"), size: +((process.argv.find((x) => x.startsWith("--size=")) || "=2048").split("=")[1]) });
