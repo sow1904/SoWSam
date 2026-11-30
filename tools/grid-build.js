@@ -9,6 +9,9 @@ const fs = require("fs"), path = require("path");
 const { execFileSync } = require("child_process");
 
 const CELL_KM = 10;
+// Rise over the ground within 30 km at which a cell costs five plain cells
+// (tunable: env RISE). 태항 and 진령 stand about 600-900 m over their valleys.
+const RISE_M = +(process.env.RISE || 900);
 // Fords: where an army may cross the 황하 without boats of its own (a
 // crossing the grid lets through). Places are approximate (확인 필요); they
 // are snapped to the nearest 황하 cell.
@@ -32,6 +35,20 @@ const EXTRA = [["guandu", "관도", 34.73, 114.0]];
 // Cell flags.
 const F = { LAND: 1, YELLOW: 2, YANGZI: 4, MINOR: 8, FORD: 16, LAKE: 32 };
 const YANGZI_GORGE_LON = 111.3; // above 이릉 the 장강 is crossed like a lesser river
+// Real heights: NOAA ETOPO5 (public domain, 5 arc-minutes, 4320x2160 big-endian
+// int16 metres from 90°N, 0°E). Kept in resources/ (not committed). Only the
+// heights come from it: coast, lakes and rivers stay our own drawn Han-era ones.
+const DEM_FILE = process.env.DEM || path.join(__dirname, "..", "resources", "dem", "ETOPO5.DAT");
+function loadDem() {
+  if (!fs.existsSync(DEM_FILE)) return null;
+  const b = fs.readFileSync(DEM_FILE);
+  const raw = (r, c) => b.readInt16BE((Math.min(2159, Math.max(0, r)) * 4320 + ((c % 4320) + 4320) % 4320) * 2);
+  return (la, lo) => { // bilinear, metres
+    const y = (90 - la) * 12, x = (((lo % 360) + 360) % 360) * 12;
+    const r = Math.floor(y), c = Math.floor(x), fy = y - r, fx = x - c;
+    return (raw(r, c) * (1 - fx) + raw(r, c + 1) * fx) * (1 - fy) + (raw(r + 1, c) * (1 - fx) + raw(r + 1, c + 1) * fx) * fy;
+  };
+}
 
 module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, LAKES, S, M, out }) {
   const t0 = Date.now();
@@ -61,6 +78,36 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     if (l * 2 >= n) flags[i] |= F.LAND;
     hm[i] = l ? hs / l : 0; dm[i] = l ? ds / l : 0;
   }
+  // Real heights, when the file is there. Two measures, since ETOPO5 is smooth
+  // (about 9 km, and contoured in feet in this part of Asia):
+  //   rise: how far the cell stands above the lowest ground within 30 km.
+  //     Mountains stand high over their valleys; a high plain (관중, 하서) not.
+  //   slope: the height step to its neighbours over the next 10 km.
+  const dem = loadDem(), elev = new Float32Array(N), relief = new Float32Array(N), rise = new Float32Array(N);
+  if (dem) {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const [la, lo] = cellLL(c, r);
+      // nine samples across the cell, so a ridge between samples is not missed
+      let s = 0;
+      for (let a = -1; a <= 1; a++) for (let o = -1; o <= 1; o++) s += dem(la + a * 0.03, lo + o * 0.03);
+      elev[idx(c, r)] = s / 9;
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = idx(c, r);
+      let s = 0, n = 0, top = 0;
+      for (let a = -1; a <= 1; a++) for (let o = -1; o <= 1; o++) {
+        if ((!a && !o) || r + a < 0 || c + o < 0 || r + a >= rows || c + o >= cols) continue;
+        const d = Math.abs(elev[idx(c + o, r + a)] - elev[i]) / (a && o ? Math.SQRT2 : 1);
+        s += d; n++; if (d > top) top = d;
+      }
+      relief[i] = n ? (s / n + top) / 2 : 0;
+      let low = elev[i];
+      for (let a = -3; a <= 3; a++) for (let o = -3; o <= 3; o++)
+        if (a * a + o * o <= 10 && r + a >= 0 && c + o >= 0 && r + a < rows && c + o < cols) low = Math.min(low, elev[idx(c + o, r + a)]);
+      rise[i] = elev[i] - low;
+    }
+    console.log("heights from", path.relative(process.cwd(), DEM_FILE));
+  } else console.log("no", DEM_FILE, "- using the drawn heights");
   for (const [la, lo, rad] of LAKES) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const [a, b] = cellLL(c, r);
@@ -114,7 +161,9 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     if (!(f & F.LAND)) { cost[i] = 255; continue; }
     if ((f & F.YELLOW) && !(f & F.FORD)) { cost[i] = 255; continue; }
     if (f & F.YANGZI) { cost[i] = 255; continue; } // by ship only (ports)
-    let v = 1 + 8 * Math.pow(Math.max(0, hm[i] - 0.1), 1.5);
+    let v = dem
+      ? 1 + 4 * Math.pow(rise[i] / RISE_M, 1.5) + Math.pow(relief[i] / 400, 2) + Math.max(0, (elev[i] - 3000) / 500)
+      : 1 + 8 * Math.pow(Math.max(0, hm[i] - 0.1), 1.5);
     v *= 1 + 0.4 * dm[i];
     cost[i] = Math.min(254, Math.round(v * 10));
   }
