@@ -130,6 +130,7 @@
     <div class="foot">
       <span class="st" id="saveState"></span>
       <button id="undo" class="small" title="Ctrl+Z">되돌리기</button>
+      <button id="copy" class="small" title="grid-fix.js 내용을 클립보드로">복사</button>
       <button id="save" class="primary" title="Ctrl+S">저장</button>
     </div>
   </aside>
@@ -631,6 +632,17 @@
     ].join("\n");
   }
   let fileHandle = null;
+  // What the server now has in js/data/grid-fix.js: the proof that a save
+  // reached the game's file, and not some other copy.
+  async function onDisk() {
+    try { return (await (await fetch("../js/data/grid-fix.js?t=" + Date.now(), { cache: "no-store" })).text()).replace(/\r\n/g, "\n"); }
+    catch (e) { return null; }
+  }
+  function download(text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/javascript" })); a.download = "grid-fix.js"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
   async function save() {
     const text = serialize(fix);
     try {
@@ -638,16 +650,31 @@
         if (!fileHandle) fileHandle = await window.showSaveFilePicker({ suggestedName: "grid-fix.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] });
         const w = await fileHandle.createWritable(); await w.write(text); await w.close();
       } else {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([text], { type: "text/javascript" })); a.download = "grid-fix.js"; a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        alert("grid-fix.js 를 내려받았습니다. SoWSam/js/data/grid-fix.js 에 덮어쓰세요.");
+        download(text);
+        alert("grid-fix.js 를 내려받았습니다. SoWSam/js/data/grid-fix.js 에 덮어쓴 뒤 [저장]을 한 번 더 누르면 확인합니다.");
       }
+    } catch (e) {
+      if (e.name !== "AbortError") alert("저장하지 못했습니다: " + e.message + "\n작업은 브라우저에 남아 있습니다. [복사]로 내용을 복사해 두세요.");
+      fileHandle = null;
+      return;
+    }
+    const disk = await onDisk();
+    if (disk === text) {
       savedText = text;
       try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      $("saveState").textContent = "저장됨 (게임 폴더의 grid-fix.js 확인)";
       renderPanel();
-    } catch (e) { if (e.name !== "AbortError") alert("저장하지 못했습니다: " + e.message); }
+    } else {
+      fileHandle = null; // pick again next time
+      alert("파일을 썼지만 게임 폴더의 js/data/grid-fix.js 는 바뀌지 않았습니다.\n다른 위치에 저장됐을 수 있습니다. 다시 [저장]을 눌러 SoWSam\\js\\data\\grid-fix.js 를 고르거나, [복사]로 내용을 복사해 아리스에게 보내 주세요.\n작업은 브라우저에 남아 있습니다.");
+      renderPanel();
+    }
   }
+  $("copy").onclick = async () => {
+    const text = serialize(fix);
+    try { await navigator.clipboard.writeText(text); alert("grid-fix.js 내용을 클립보드에 복사했습니다."); }
+    catch (e) { download(text); }
+  };
   $("save").onclick = save;
   window.addEventListener("beforeunload", (e) => { if (serialize(fix) !== savedText) { e.preventDefault(); e.returnValue = ""; } });
 
