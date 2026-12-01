@@ -14,7 +14,7 @@ const CELL_KM = 10;
 const RISE_M = +(process.env.RISE || 900);
 // Stretch the ETOPO5 relief (env HEIGHT_X, 1 = as measured): its 9 km cells
 // smooth ridges down and valleys up, so mountains come out too gentle.
-const HEIGHT_X = +(process.env.HEIGHT_X || 1);
+const HEIGHT_X = +(process.env.HEIGHT_X || 2); // the user chose x2 (2026-12-02)
 // Fords: where an army may cross the 황하 without boats of its own (a
 // crossing the grid lets through). Places are approximate (확인 필요); they
 // are snapped to the nearest 황하 cell.
@@ -189,7 +189,7 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
   const g = S.gridOpen({ km: CELL_KM, cols, rows, box, costArr: cost, flagsArr: flags }, fix);
   const nodes = S.gridPlaces(M, S.FORT_SITES.main, fix);
   const { placed, edges, cut } = S.gridRoads(g, nodes, fix, {
-    shadow: +(process.env.SHADOW || 1), budget: +(process.env.BUDGET || 75), alpha: +(process.env.ALPHA || 1.2), why: process.env.WHY,
+    shadow: +(process.env.SHADOW || 1), budget: +(process.env.BUDGET || 120), alpha: +(process.env.ALPHA || 1.2), why: process.env.WHY,
   });
   const key = S.gridKey;
   console.log(`fixes: ${(fix.cells || []).length} cells, ${(fix.places || []).length} new places, ${(fix.add || []).length} roads added, ${(fix.block || []).length} blocked (${cut.length} of them were found)`);

@@ -146,11 +146,11 @@
   };
 
   // The roads. opts: shadow (cells around a place that count as passing it,
-  // 1), budget (plain cells, 75 = 750 km of flat road), alpha (a road nearly
+  // 1), budget (plain cells, 120 = 1200 km of flat road), alpha (a road nearly
   // as cheap through a third place, within this factor, goes through it: 1.2),
   // why (a key "a|b" to explain on the console).
   S.gridRoads = function (g, places, fix, opts = {}) {
-    const SHADOW = opts.shadow ?? 1, BUDGET = opts.budget ?? 75, ALPHA = opts.alpha ?? 1.2, WHY = opts.why;
+    const SHADOW = opts.shadow ?? 1, BUDGET = opts.budget ?? 120, ALPHA = opts.alpha ?? 1.2, WHY = opts.why;
     const log = opts.log || ((...a) => console.log(...a));
     const { cols, rows, N } = g;
     const placed = S.gridPlace(g, places);
@@ -207,8 +207,27 @@
         dropped.delete(k);
       });
     });
-    // Nearly as cheap through a third place: not a road of its own.
-    for (const [k, e] of [...edges]) {
+    // Nearly as cheap through a third place: not a road of its own. Shortest
+    // first, and only while the roads left still give nearly as cheap a way:
+    // two places side by side (요서 and 창려) must not each be the other's
+    // way through and so cut both their roads.
+    const roadDist = (a, b, skip) => {
+      const adj = new Map();
+      for (const [k2, e2] of edges) if (k2 !== skip) {
+        if (!adj.has(e2.a)) adj.set(e2.a, []); if (!adj.has(e2.b)) adj.set(e2.b, []);
+        adj.get(e2.a).push([e2.b, e2.cost]); adj.get(e2.b).push([e2.a, e2.cost]);
+      }
+      const dist = new Map([[a, 0]]), done = new Set();
+      for (;;) {
+        let x = null, dx = Infinity;
+        for (const [y, dy] of dist) if (!done.has(y) && dy < dx) { x = y; dx = dy; }
+        if (x === null) return Infinity;
+        if (x === b) return dx;
+        done.add(x);
+        for (const [y, w] of adj.get(x) || []) if (!(dist.get(y) <= dx + w)) dist.set(y, dx + w);
+      }
+    };
+    for (const [k, e] of [...edges].sort((x, y) => x[1].cost - y[1].cost)) {
       if (e.forced) continue;
       const d = Math.min(D[e.ka][e.kb], D[e.kb][e.ka]);
       // C must lie between them: neither leg longer than the whole way (give
@@ -216,6 +235,7 @@
       // far side from 신성) does not swallow that end's roads.
       const between = (kc) => Math.max(D[e.ka][kc], D[kc][e.kb]) <= d + 1.5;
       const via = placed.find((C, kc) => kc !== e.ka && kc !== e.kb && D[e.ka][kc] + D[kc][e.kb] <= ALPHA * d && between(kc));
+      if (via && !(roadDist(e.a, e.b, k) <= ALPHA * d * 1.1)) { if (WHY === k) log("WHY", k, "kept: the roads left go round"); dropped.delete(k); continue; }
       if (WHY === k) log("WHY", k, via ? "via " + via.id : "kept");
       if (via) { dropped.set(k, { via: via.id }); edges.delete(k); }
     }

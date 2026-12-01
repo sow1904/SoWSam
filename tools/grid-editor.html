@@ -585,7 +585,7 @@
   function focusPlace(id) { const n = byId[id]; if (n) fitTo(n.c - 25, n.r - 25, n.c + 25, n.r + 25); sel = { type: "place", id }; showInfo(); draw(); }
   function whyText(k) {
     const d = res.dropped.get(k);
-    if (!d) return "예산(750km) 밖";
+    if (!d) return "예산(1200km) 밖";
     return d.via ? `${nm(d.via)} 경유` : `${nm(d.near)} 곁을 지남`;
   }
   function renderPanel() {
