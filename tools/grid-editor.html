@@ -52,6 +52,10 @@
   .legend { color: var(--muted); font-size: 12px; margin-top: 6px; }
   .legend span { margin-right: 8px; white-space: nowrap; }
   #info { background: var(--chip); border-radius: 6px; padding: 6px 8px; min-height: 2.5em; }
+  .form { display: grid; gap: 5px; margin-top: 6px; }
+  .form label { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .form input, .form select { font: inherit; color: var(--ink); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; background: #fff; min-width: 0; }
+  .form input:focus, .form select:focus { outline: 2px solid #e3a46c; border-color: transparent; }
   .hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
   details summary { cursor: pointer; font-weight: bold; margin: 14px 0 6px; }
   .foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 6px; align-items: center; }
@@ -75,6 +79,7 @@
         <button data-tool="add">길 잇기 <kbd>A</kbd></button>
         <button data-tool="block">길 끊기 <kbd>X</kbd></button>
         <button data-tool="move">장소 옮기기 <kbd>M</kbd></button>
+        <button data-tool="site">거점 추가 <kbd>P</kbd></button>
       </div>
       <div id="paintOpts" style="margin-top:8px">
         <div class="row kinds" id="kinds"></div>
@@ -111,7 +116,7 @@
         <h2>강제로 이은 길 <span class="n" id="nAdd"></span></h2><ul id="listAdd"></ul>
         <h2>끊은 길 <span class="n" id="nBlock"></span></h2><ul id="listBlock"></ul>
         <h2>옮긴 장소 <span class="n" id="nAt"></span></h2><ul id="listAt"></ul>
-        <h2>새 장소 <span class="n" id="nPlaces"></span> <button class="small" id="newPlace">+ 새 장소</button></h2><ul id="listPlaces"></ul>
+        <h2>새 거점 <span class="n" id="nPlaces"></span> <button class="small" id="newPlace">+ 거점 추가</button></h2><ul id="listPlaces"></ul>
         <h2>칠한 칸 <span class="n" id="nCells"></span> <button class="small" id="clearCells">모두 지우기</button></h2>
       </details>
 
@@ -247,7 +252,8 @@
     const px = 1 / view.s; // one screen pixel in cell units
     // painted cells
     ctx.lineWidth = 1.5 * px; ctx.strokeStyle = "#e07b00";
-    for (const [c, r] of fix.cells) ctx.strokeRect(c + px, r + px, 1 - 2 * px, 1 - 2 * px);
+    // (only while painting: thousands of outlines hide the map otherwise)
+    if (tool === "paint") for (const [c, r] of fix.cells) ctx.strokeRect(c + px, r + px, 1 - 2 * px, 1 - 2 * px);
     // roads
     const path = (cells) => { ctx.beginPath(); cells.forEach((i, k) => { const c = (i % g.cols) + 0.5, r = ((i / g.cols) | 0) + 0.5; k ? ctx.lineTo(c, r) : ctx.moveTo(c, r); }); ctx.stroke(); };
     ctx.lineJoin = "round"; ctx.lineCap = "round";
@@ -271,8 +277,13 @@
       ctx.fillStyle = n.extra ? "#ff00c8" : n.kind === "city" ? "#fff" : n.kind === "way" ? "#b6e3a8" : "#3cc85a";
       ctx.strokeStyle = n.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (n.fixedAt ? 2.5 : 1.2) * px;
       if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
+      else if (n.kind === "site") { ctx.beginPath(); ctx.arc(x, y, m * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       else { ctx.beginPath(); ctx.moveTo(x, y - m * 0.6); ctx.lineTo(x + m * 0.6, y); ctx.lineTo(x, y + m * 0.6); ctx.lineTo(x - m * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       if ((pendingA && pendingA === n.id) || (sel && sel.type === "place" && sel.id === n.id)) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
+    }
+    if (sel && sel.type === "new") {
+      ctx.strokeStyle = "#ff00c8"; ctx.lineWidth = 3 * px; ctx.setLineDash([3 * px, 2 * px]);
+      ctx.strokeRect(sel.c - 0.5, sel.r - 0.5, 2, 2); ctx.setLineDash([]);
     }
     // names, in screen space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -389,6 +400,16 @@
       if (n) { dragPlace = { id: n.id, to: null }; sel = { type: "place", id: n.id }; showInfo(); }
       return;
     }
+    if (tool === "site") {
+      const n = placeAt(cx, cy);
+      if (n) { sel = { type: "place", id: n.id }; showInfo(); draw(); return; }
+      const c = Math.floor(cx), r = Math.floor(cy);
+      if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) return;
+      if (g.cost[g.idx(c, r)] === 255) { flash("지나갈 수 없는 칸(강·바다·막힘)에는 거점을 둘 수 없습니다."); return; }
+      sel = { type: "new", c, r }; showInfo(); draw();
+      const inp = $("fName"); if (inp) inp.focus();
+      return;
+    }
     if (tool === "add") {
       const n = placeAt(cx, cy);
       if (!n) { pendingA = null; draw(); return; }
@@ -434,7 +455,12 @@
       const n = byId[id];
       if (to && g.cost[g.idx(to[0], to[1])] === 255) { alert("지나갈 수 없는 칸(강·바다·막힘)에는 놓을 수 없습니다."); draw(); }
       else if (to && res.placed.some((p) => p.id !== id && p.c === to[0] && p.r === to[1])) { alert("다른 장소가 있는 칸입니다."); draw(); }
-      else if (to && n && (to[0] !== n.c || to[1] !== n.r)) change(() => { fix.at[id] = to; });
+      else if (to && n && (to[0] !== n.c || to[1] !== n.r)) change(() => {
+        // a new place keeps its own latitude and longitude; a game place is moved by `at`
+        const p = fix.places.find((x) => x[0] === id);
+        if (p) { const [la, lo] = g.cellLL(to[0], to[1]); p[2] = +la.toFixed(2); p[3] = +lo.toFixed(2); delete fix.at[id]; }
+        else fix.at[id] = to;
+      });
       else draw();
     }
   });
@@ -448,13 +474,13 @@
 
   // ---------- keys ----------
   window.addEventListener("keydown", (e) => {
-    if (e.target.tagName === "INPUT") return;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
     if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
     if (e.ctrlKey && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === " ") { spaceDown = true; e.preventDefault(); return; }
-    const t = { v: "view", b: "paint", a: "add", x: "block", m: "move" }[e.key.toLowerCase()];
+    const t = { v: "view", b: "paint", a: "add", x: "block", m: "move", p: "site" }[e.key.toLowerCase()];
     if (t) setTool(t);
     if (e.key === "[") setBrush(1);
     if (e.key === "]") setBrush(3);
@@ -472,7 +498,34 @@
     add: "장소 둘을 차례로 누르면 그 사이에 길을 강제로 잇습니다. 이미 이은 길이면 풀립니다.",
     block: "길을 누르면 끊습니다. 끊은 길(회색 점선)이나 강제로 이은 길(보라)을 누르면 풀립니다.",
     move: "장소를 끌어 다른 칸에 놓습니다. 강의 맞은편 기슭에 잘못 놓인 성 등을 바로잡을 때 씁니다.",
+    site: "빈 칸을 누르면 그 자리에 새 거점(요충지·성읍·요새 등)을 만듭니다. 위 [선택] 칸에서 이름과 종류를 적고 Enter. 만든 거점을 누르면 이름을 고치거나 지울 수 있습니다.",
   };
+  // Kinds of place. 거점 (site) is the general one: a 현, a walled town, a
+  // crossing, any point worth holding, such as 강유성 or 기산.
+  const PLACE_KINDS = { site: "거점", fort: "요새", pass: "관문", way: "길목 터", city: "성" };
+  // Revised Romanization of a Korean name, for a readable id (강유성 -> gangyuseong).
+  function romanize(name) {
+    const I = ["g", "kk", "n", "d", "tt", "r", "m", "b", "pp", "s", "ss", "", "j", "jj", "ch", "k", "t", "p", "h"];
+    const V = ["a", "ae", "ya", "yae", "eo", "e", "yeo", "ye", "o", "wa", "wae", "oe", "yo", "u", "wo", "we", "wi", "yu", "eu", "ui", "i"];
+    const T = ["", "k", "k", "k", "n", "n", "n", "t", "l", "k", "m", "l", "l", "l", "p", "l", "m", "p", "p", "t", "t", "ng", "t", "t", "k", "t", "p", "t"];
+    let out = "";
+    for (const ch of name) {
+      const u = ch.charCodeAt(0) - 0xac00;
+      if (u >= 0 && u < 11172) out += I[Math.floor(u / 588)] + V[Math.floor((u % 588) / 28)] + T[u % 28];
+      else if (/[a-z0-9]/i.test(ch)) out += ch.toLowerCase();
+    }
+    return out || "site";
+  }
+  function freeId(name) {
+    const base = romanize(name).replace(/^[^a-z]+/, "") || "site";
+    const used = new Set(places.map((p) => p.id));
+    let id = base, k = 2;
+    while (used.has(id)) id = base + k++;
+    return id;
+  }
+  function flash(msg) { const b = $("busy"); b.textContent = msg; b.style.color = "#b5452f"; setTimeout(() => { b.style.color = ""; }, 2500); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+  function kindOptions(cur) { return ["site", "fort", "pass", "way"].map((k) => `<option value="${k}"${k === cur ? " selected" : ""}>${PLACE_KINDS[k]}</option>`).join(""); }
   function setTool(t) {
     tool = t; pendingA = null;
     for (const b of document.querySelectorAll("#tools button")) b.classList.toggle("on", b.dataset.tool === t);
@@ -539,7 +592,7 @@
     fill("listAdd", "nAdd", fix.add.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.edges.has(key(a, b)) ? `${res.edges.get(key(a, b)).km}km` : "길 없음", [["풀기", () => toggleAdd(a, b)]], () => focusPair(a, b, "road", key(a, b)))));
     fill("listBlock", "nBlock", fix.block.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.cut.some((e) => key(e.a, e.b) === key(a, b)) ? "" : "지금은 원래 없음", [["풀기", () => toggleBlock(a, b)]], () => focusPair(a, b, "cut", key(a, b)))));
     fill("listAt", "nAt", Object.entries(fix.at).map(([id, [c, r]]) => li(nm(id), `${c},${r}`, [["원래 자리", () => change(() => { delete fix.at[id]; })]], () => focusPlace(id))));
-    fill("listPlaces", "nPlaces", fix.places.map(([id, name, lat, lon]) => li(`${name} (${id})`, `${lat.toFixed(2)}, ${lon.toFixed(2)}`, [["삭제", () => { if (confirm(`${name}을(를) 지울까요?`)) change(() => { fix.places = fix.places.filter((p) => p[0] !== id); delete fix.at[id]; fix.add = fix.add.filter(([a, b]) => a !== id && b !== id); fix.block = fix.block.filter(([a, b]) => a !== id && b !== id); }); }]], () => focusPlace(id))));
+    fill("listPlaces", "nPlaces", fix.places.map(([id, name, lat, lon, kindV]) => li(`${name}`, `${PLACE_KINDS[kindV] || kindV || "요새"} · ${id}`, [["지우기", () => removePlace(id, name)]], () => focusPlace(id))));
     $("nCells").textContent = fix.cells.length;
     const dirty = serialize(fix) !== savedText;
     $("saveState").textContent = dirty ? "저장 안 됨 (브라우저에는 남아 있음)" : "저장됨";
@@ -549,12 +602,61 @@
   function showInfo() {
     const box = $("info");
     if (!sel) { box.textContent = pendingA ? `${nm(pendingA)} → 이을 장소를 누르세요 (Esc 취소)` : "길이나 장소를 누르면 여기에 나옵니다."; return; }
+    if (sel.type === "new") {
+      const [la, lo] = g.cellLL(sel.c, sel.r);
+      box.innerHTML = `<b>새 거점</b> <span class="why">칸 ${sel.c},${sel.r} · ${la.toFixed(2)}°N ${lo.toFixed(2)}°E</span>
+        <div class="form">
+          <label>이름 <input id="fName" placeholder="예: 강유성" autocomplete="off"></label>
+          <label>종류 <select id="fKind">${kindOptions("site")}</select></label>
+          <label>id <input id="fId" placeholder="이름에서 자동" autocomplete="off"></label>
+          <label>메모 <input id="fNote" placeholder="선택: 예) 강유가 쌓은 성" autocomplete="off"></label>
+          <div class="row"><button class="small primary" id="fOk">추가 (Enter)</button><button class="small" id="fCancel">취소 (Esc)</button></div>
+        </div>`;
+      let idTouched = false;
+      $("fName").oninput = () => { if (!idTouched) $("fId").value = $("fName").value.trim() ? freeId($("fName").value.trim()) : ""; };
+      $("fId").oninput = () => { idTouched = true; };
+      const ok = () => {
+        const name = $("fName").value.trim();
+        if (!name) { $("fName").focus(); return; }
+        const id = ($("fId").value.trim() || freeId(name)).toLowerCase();
+        if (!/^[a-z][a-z0-9_]*$/.test(id)) { flash("id는 영문 소문자로 시작하고 영문 소문자·숫자·_ 만 씁니다."); $("fId").focus(); return; }
+        if (places.some((p) => p.id === id)) { flash("이미 있는 id입니다: " + id); $("fId").focus(); return; }
+        const note = $("fNote").value.trim(), kindV = $("fKind").value;
+        const entry = [id, name, +la.toFixed(2), +lo.toFixed(2), kindV];
+        if (note) entry.push(note);
+        sel = { type: "place", id };
+        change(() => { fix.places.push(entry); });
+      };
+      $("fOk").onclick = ok;
+      $("fCancel").onclick = () => { sel = null; showInfo(); draw(); };
+      box.querySelector(".form").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } if (e.key === "Escape") { sel = null; showInfo(); draw(); } };
+      return;
+    }
     if (sel.type === "place") {
       const n = byId[sel.id] || places.find((p) => p.id === sel.id);
       if (!n) { box.textContent = ""; return; }
-      const kindName = { city: "성", fort: "요새", pass: "관문", way: "길목 터" }[n.kind] || n.kind;
+      const kindName = PLACE_KINDS[n.kind] || n.kind;
       const roads = [...res.edges.values()].filter((e) => e.a === n.id || e.b === n.id).map((e) => `${nm(e.a === n.id ? e.b : e.a)} ${e.km}km`);
-      box.innerHTML = `<b>${n.name}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "");
+      box.innerHTML = `<b>${esc(n.name)}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "");
+      const p = fix.places.find((x) => x[0] === n.id);
+      if (p && !pendingA) {
+        // a place made here: its name, kind and note can be changed
+        box.innerHTML += `<div class="form">
+          <label>이름 <input id="eName" value="${esc(p[1])}" autocomplete="off"></label>
+          <label>종류 <select id="eKind">${kindOptions(p[4] || "fort")}</select></label>
+          <label>메모 <input id="eNote" value="${esc(p[5] || "")}" autocomplete="off"></label>
+          <div class="row"><button class="small primary" id="eOk">고치기</button><button class="small" id="eDel">지우기</button></div>
+        </div>`;
+        const apply = () => {
+          const name = $("eName").value.trim(); if (!name) return;
+          const note = $("eNote").value.trim(), kindV = $("eKind").value;
+          if (name === p[1] && kindV === (p[4] || "fort") && note === (p[5] || "")) return;
+          change(() => { const q = fix.places.find((x) => x[0] === p[0]); q[1] = name; q[4] = kindV; q.length = 5; if (note) q.push(note); });
+        };
+        $("eOk").onclick = apply;
+        box.querySelector(".form").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } };
+        $("eDel").onclick = () => removePlace(p[0], p[1]);
+      }
       return;
     }
     const [a, b] = sel.key.split("|");
@@ -576,23 +678,15 @@
       (tags.length ? " · " + tags.join(" ") : "") + (painted ? ` · 칠함(${(KINDS.find((x) => x[0] === painted[2]) || [, painted[2]])[1]}, 원래 ${base0 === 255 ? "막힘" : "×" + (base0 / 10).toFixed(1)})` : "");
   }
 
-  $("newPlace").onclick = () => {
-    const name = prompt("새 장소 이름 (예: 백마)"); if (!name) return;
-    const id = prompt("영문 id (예: baima)", ""); if (!id || !/^[a-z][a-z0-9_]*$/.test(id)) { if (id) alert("id는 영문 소문자로 시작하고 영문 소문자·숫자·_ 만 씁니다."); return; }
-    if (places.some((p) => p.id === id)) { alert("이미 있는 id입니다."); return; }
-    const kindIn = prompt("종류: fort(요새) / pass(관문) / way(길목 터)", "fort"); if (!kindIn) return;
-    alert("지도에서 놓을 칸을 누르세요.");
-    const once = (e) => {
-      if (e.button !== 0) return;
-      e.stopImmediatePropagation();
-      cv.removeEventListener("mousedown", once, true);
-      const [cx, cy] = toCell(...mouse(e)), c = Math.floor(cx), r = Math.floor(cy);
-      const [la, lo] = g.cellLL(c, r);
-      change(() => { fix.places.push([id, name, +la.toFixed(2), +lo.toFixed(2), kindIn]); });
-      focusPlace(id);
-    };
-    cv.addEventListener("mousedown", once, true);
-  };
+  function removePlace(id, name) {
+    if (!confirm(`${name}을(를) 지울까요? 이 거점에 강제로 잇거나 끊은 길도 함께 지워집니다.`)) return;
+    sel = null;
+    change(() => {
+      fix.places = fix.places.filter((p) => p[0] !== id); delete fix.at[id];
+      fix.add = fix.add.filter(([a, b]) => a !== id && b !== id); fix.block = fix.block.filter(([a, b]) => a !== id && b !== id);
+    });
+  }
+  $("newPlace").onclick = () => setTool("site");
   $("clearCells").onclick = () => { if (fix.cells.length && confirm(`칠한 칸 ${fix.cells.length}개를 모두 지울까요?`)) change(() => { fix.cells = []; }); };
   $("undo").onclick = undo;
 
