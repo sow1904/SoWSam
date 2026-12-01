@@ -80,6 +80,7 @@
         <button data-tool="block">길 끊기 <kbd>X</kbd></button>
         <button data-tool="move">장소 옮기기 <kbd>M</kbd></button>
         <button data-tool="site">거점 추가 <kbd>P</kbd></button>
+        <button data-tool="measure">경로 재기 <kbd>R</kbd></button>
       </div>
       <div id="paintOpts" style="margin-top:8px">
         <div class="row kinds" id="kinds"></div>
@@ -95,7 +96,7 @@
 
       <div class="stats" id="stats"></div>
       <div class="legend">
-        지형(실제 고도에서 자동): <span><i class="sw" style="background:#f0ebdc"></i>×1</span><span><i class="sw" style="background:#d6c4a0"></i>×2</span><span><i class="sw" style="background:#a0805c"></i>×4</span><span><i class="sw" style="background:#544030"></i>×8 이상</span><br>
+        지형(실제 고도에서 자동): <span><i class="sw" style="background:#f0ebdc"></i>×1</span><span><i class="sw" style="background:#d6c4a0"></i>×2</span><span><i class="sw" style="background:#bda584"></i>×3</span><span><i class="sw" style="background:#a0805c"></i>×4</span><span><i class="sw" style="background:#544030"></i>×8 이상</span><br>
         <span><i class="sw" style="background:var(--both)"></i>손 길과 같음</span>
         <span><i class="sw" style="background:var(--grid)"></i>격자에만</span>
         <span><i class="sw" style="background:var(--hand)"></i>손 길에만(점선)</span>
@@ -167,7 +168,7 @@
   // ---------- computed ----------
   let g, res, hand, places, byId, nameOf, base, baseCtx;
   const KINDS = [
-    ["plain", "평지 ×1", "#f0ebdc"], ["hill", "구릉 ×2", "#d6c4a0"], ["rough", "험지 ×4", "#a0805c"], ["mountain", "산 ×8", "#544030"],
+    ["plain", "평지 ×1", "#f0ebdc"], ["hill", "구릉 ×2", "#d6c4a0"], ["trail", "산길 ×3", "#bda584"], ["rough", "험지 ×4", "#a0805c"], ["mountain", "산 ×8", "#544030"],
     ["wall", "막힘", "#1d1b19"], ["ford", "나루", "#fad228"], ["erase", "원래대로", "#ffffff"],
   ];
   let tool = "view", kind = "mountain", brush = 1;
@@ -183,6 +184,7 @@
     hand = S.gridHandRoads(M, SITES);
     byId = Object.fromEntries(res.placed.map((n) => [n.id, n]));
     nameOf = Object.fromEntries(places.map((n) => [n.id, n.name]));
+    if (measure && measure.b) runMeasure(); // the measured way follows the edits
     drawBase();
     renderPanel();
     draw();
@@ -281,6 +283,10 @@
       else { ctx.beginPath(); ctx.moveTo(x, y - m * 0.6); ctx.lineTo(x + m * 0.6, y); ctx.lineTo(x, y + m * 0.6); ctx.lineTo(x - m * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       if ((pendingA && pendingA === n.id) || (sel && sel.type === "place" && sel.id === n.id)) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
     }
+    if (measure && measure.cells && tool === "measure") {
+      ctx.setLineDash([]); ctx.lineWidth = 5 * px; ctx.strokeStyle = "rgba(0,170,200,.85)"; path(measure.cells);
+    }
+    if (measure && tool === "measure") for (const p of [measure.a, measure.b]) if (p) { ctx.strokeStyle = "#0aa"; ctx.lineWidth = 3 * px; ctx.strokeRect((p.i % g.cols) - 0.5, ((p.i / g.cols) | 0) - 0.5, 2, 2); }
     if (sel && sel.type === "new") {
       ctx.strokeStyle = "#ff00c8"; ctx.lineWidth = 3 * px; ctx.setLineDash([3 * px, 2 * px]);
       ctx.strokeRect(sel.c - 0.5, sel.r - 0.5, 2, 2); ctx.setLineDash([]);
@@ -400,6 +406,15 @@
       if (n) { dragPlace = { id: n.id, to: null }; sel = { type: "place", id: n.id }; showInfo(); }
       return;
     }
+    if (tool === "measure") {
+      const n = placeAt(cx, cy), c = Math.floor(cx), r = Math.floor(cy);
+      if (!n && (c < 0 || r < 0 || c >= g.cols || r >= g.rows)) return;
+      const pt = n ? { i: n.i, label: n.name } : { i: g.idx(c, r), label: `칸 ${c},${r}` };
+      if (!measure || measure.b) measure = { a: pt };
+      else { measure.b = pt; runMeasure(); }
+      sel = { type: "measure" }; showInfo(); draw();
+      return;
+    }
     if (tool === "site") {
       const n = placeAt(cx, cy);
       if (n) { sel = { type: "place", id: n.id }; showInfo(); draw(); return; }
@@ -480,7 +495,7 @@
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === " ") { spaceDown = true; e.preventDefault(); return; }
-    const t = { v: "view", b: "paint", a: "add", x: "block", m: "move", p: "site" }[e.key.toLowerCase()];
+    const t = { v: "view", b: "paint", a: "add", x: "block", m: "move", p: "site", r: "measure" }[e.key.toLowerCase()];
     if (t) setTool(t);
     if (e.key === "[") setBrush(1);
     if (e.key === "]") setBrush(3);
@@ -498,6 +513,7 @@
     add: "장소 둘을 차례로 누르면 그 사이에 길을 강제로 잇습니다. 이미 이은 길이면 풀립니다.",
     block: "길을 누르면 끊습니다. 끊은 길(회색 점선)이나 강제로 이은 길(보라)을 누르면 풀립니다.",
     move: "장소를 끌어 다른 칸에 놓습니다. 강의 맞은편 기슭에 잘못 놓인 성 등을 바로잡을 때 씁니다.",
+    measure: "두 곳(장소나 아무 칸)을 차례로 누르면 길을 만들지 않고 가장 싼 경로와 비용을 보여 줍니다. 칠하면서 다시 재려면 [다시 재기].",
     site: "빈 칸을 누르면 그 자리에 새 거점(요충지·성읍·요새 등)을 만듭니다. 위 [선택] 칸에서 이름과 종류를 적고 Enter. 만든 거점을 누르면 이름을 고치거나 지울 수 있습니다.",
   };
   // Kinds of place. 거점 (site) is the general one: a 현, a walled town, a
@@ -599,8 +615,41 @@
     $("undo").disabled = !undoStack.length;
     showInfo();
   }
+  // ---------- measuring a way ----------
+  let measure = null; // { a, b: { i, label }, cells, km, cost }
+  function runMeasure() {
+    if (!measure || !measure.b) return;
+    const { dist, prev } = S.gridSearch(g, measure.a.i, 1000);
+    const d = dist[measure.b.i];
+    if (!(d < Infinity)) { measure.cells = null; measure.cost = Infinity; return; }
+    const cells = [];
+    for (let i = measure.b.i; i !== -1; i = prev[i]) cells.push(i);
+    cells.reverse();
+    let km = 0;
+    for (let j = 1; j < cells.length; j++) {
+      const a = cells[j - 1], b = cells[j], r = (a / g.cols) | 0;
+      const dc = (b % g.cols) - (a % g.cols), dr = ((b / g.cols) | 0) - r;
+      km += dc && dr ? Math.hypot(g.ewKm[r], g.km) : dc ? g.ewKm[r] : g.km;
+    }
+    // places it passes on the way
+    const on = new Set(cells);
+    const passes = res.placed.filter((p) => on.has(p.i) && p.i !== measure.a.i && p.i !== measure.b.i).map((p) => p.name);
+    Object.assign(measure, { cells, km: Math.round(km), cost: d, passes });
+  }
   function showInfo() {
     const box = $("info");
+    if (sel && sel.type === "measure") {
+      if (!measure) { box.textContent = ""; return; }
+      if (!measure.b) { box.innerHTML = `<b>경로 재기</b><br>${esc(measure.a.label)} → 도착할 곳을 누르세요`; return; }
+      box.innerHTML = `<b>${esc(measure.a.label)} → ${esc(measure.b.label)}</b>` + (measure.cells
+        ? `<br>실제 거리 ${measure.km}km · 평지 환산 ${Math.round(measure.cost * 10)}km · 험한 정도 ×${(measure.cost * 10 / Math.max(1, measure.km)).toFixed(1)}` +
+          (measure.passes.length ? `<br><span class="why">지나는 곳: ${measure.passes.map(esc).join(", ")}</span>` : "") +
+          `<div class="row" style="margin-top:4px"><button class="small" id="mAgain">다시 재기</button><button class="small" id="mSwap">반대로</button></div>`
+        : "<br>갈 수 있는 길이 없습니다.");
+      if ($("mAgain")) $("mAgain").onclick = () => { runMeasure(); showInfo(); draw(); };
+      if ($("mSwap")) $("mSwap").onclick = () => { measure = { a: measure.b, b: measure.a }; runMeasure(); showInfo(); draw(); };
+      return;
+    }
     if (!sel) { box.textContent = pendingA ? `${nm(pendingA)} → 이을 장소를 누르세요 (Esc 취소)` : "길이나 장소를 누르면 여기에 나옵니다."; return; }
     if (sel.type === "new") {
       const [la, lo] = g.cellLL(sel.c, sel.r);

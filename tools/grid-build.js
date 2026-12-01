@@ -12,6 +12,9 @@ const CELL_KM = 10;
 // Rise over the ground within 30 km at which a cell costs five plain cells
 // (tunable: env RISE). 태항 and 진령 stand about 600-900 m over their valleys.
 const RISE_M = +(process.env.RISE || 900);
+// Stretch the ETOPO5 relief (env HEIGHT_X, 1 = as measured): its 9 km cells
+// smooth ridges down and valleys up, so mountains come out too gentle.
+const HEIGHT_X = +(process.env.HEIGHT_X || 1);
 // Fords: where an army may cross the 황하 without boats of its own (a
 // crossing the grid lets through). Places are approximate (확인 필요); they
 // are snapped to the nearest 황하 cell.
@@ -170,7 +173,7 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     if ((f & F.YELLOW) && !(f & F.FORD)) { cost[i] = 255; continue; }
     if (f & F.YANGZI) { cost[i] = 255; continue; } // by ship only (ports)
     let v = dem
-      ? 1 + 4 * Math.pow(rise[i] / RISE_M, 1.5) + Math.pow(relief[i] / 400, 2) + Math.max(0, (elev[i] - 3000) / 500)
+      ? 1 + 4 * Math.pow((rise[i] * HEIGHT_X) / RISE_M, 1.5) + Math.pow((relief[i] * HEIGHT_X) / 400, 2) + Math.max(0, (elev[i] - 3000) / 500)
       : 1 + 8 * Math.pow(Math.max(0, hm[i] - 0.1), 1.5);
     v *= 1 + 0.4 * dm[i];
     cost[i] = Math.min(254, Math.round(v * 10));
@@ -210,7 +213,7 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
 
   // ---- the grid for the game ----
   const b64 = (u8) => Buffer.from(u8).toString("base64");
-  const file = path.join(__dirname, "..", "js", "data", "grid.js");
+  const file = process.env.GRID_OUT || path.join(__dirname, "..", "js", "data", "grid.js");
   fs.writeFileSync(file, [
     "// The hidden terrain grid (C안), made by tools/mapgen.js --geo --grid. Do not edit by hand.",
     "// 10 km cells on true latitude and longitude. cost: tenths of a plain cell's march (255 = no",

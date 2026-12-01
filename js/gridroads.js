@@ -11,7 +11,7 @@
   const F = { LAND: 1, YELLOW: 2, YANGZI: 4, MINOR: 8, FORD: 16, LAKE: 32 };
   S.GRID_FLAGS = F;
   // Brush kinds for hand-painted cells: cost in tenths of a plain cell.
-  S.GRID_BRUSH = { plain: 10, hill: 20, rough: 40, mountain: 80, wall: 255 };
+  S.GRID_BRUSH = { plain: 10, hill: 20, trail: 30, rough: 40, mountain: 80, wall: 255 };
 
   const fromB64 = (s) => (typeof Buffer !== "undefined" ? new Uint8Array(Buffer.from(s, "base64")) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 
