@@ -28,9 +28,6 @@ const FORDS = [
   ["창정진", 36.1, 115.45],
   ["평원진", 36.9, 116.5],
 ];
-// New places that are not yet in the game, joined in the road search.
-// why: the user's design (2026-11-28). 관도 on the way from 연진 to 허도.
-const EXTRA = [["guandu", "관도", 34.73, 114.0]];
 
 // Cell flags.
 const F = { LAND: 1, YELLOW: 2, YANGZI: 4, MINOR: 8, FORD: 16, LAKE: 32 };
@@ -128,7 +125,18 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
       fn(c, r);
     }
   }
-  riversLL.forEach(([, pts], k) => {
+  riversLL.forEach(([, pts0], k) => {
+    // The two great rivers run on to the sea: a drawn line that stops a few
+    // cells short of the coast would let armies walk round its mouth.
+    let pts = pts0;
+    if (k === 0 || k === 3) {
+      const [a, b] = [pts[pts.length - 2], pts[pts.length - 1]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]), dla = (b[0] - a[0]) / len, dlo = (b[1] - a[1]) / len;
+      for (let t = 0.05; t < 3; t += 0.05) {
+        const [c, r] = llCell(b[0] + dla * t, b[1] + dlo * t);
+        if (c < 0 || r < 0 || c >= cols || r >= rows || !(flags[idx(c, r)] & F.LAND)) { pts = pts.concat([[b[0] + dla * t, b[1] + dlo * t]]); break; }
+      }
+    }
     for (let j = 1; j < pts.length; j++) {
       supercover(pts[j - 1][0], pts[j - 1][1], pts[j][0], pts[j][1], (c, r) => {
         if (c < 0 || r < 0 || c >= cols || r >= rows) return;
@@ -167,126 +175,24 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     v *= 1 + 0.4 * dm[i];
     cost[i] = Math.min(254, Math.round(v * 10));
   }
-  // Crossing a river costs extra once (entering it from off it).
-  const CROSS = { ford: 20, minor: 8 };
 
-  // ---- places ----
-  const nodes = [];
-  for (const [id, m] of Object.entries(M.cities)) nodes.push({ id, name: m[0], lat: m[3], lon: m[4], kind: "city" });
-  for (const [id, s] of Object.entries(S.FORT_SITES.main)) if (s[1] !== "port") nodes.push({ id, name: s[0], lat: s[5], lon: s[6], kind: s[8] ? "way" : s[1] });
-  for (const [id, name, lat, lon] of EXTRA) nodes.push({ id, name, lat, lon, kind: "fort", extra: true });
-  const nodeAt = new Map();
-  for (const n of nodes) {
-    // On its own cell, or the nearest one it can stand on.
-    let [c0, r0] = llCell(n.lat, n.lon), best = null;
-    for (let r = r0 - 3; r <= r0 + 3; r++) for (let c = c0 - 3; c <= c0 + 3; c++) {
-      if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
-      const i = idx(c, r);
-      if (cost[i] === 255 || nodeAt.has(i)) continue;
-      const d = Math.hypot(c - c0, r - r0);
-      if (!best || d < best.d) best = { c, r, d };
-    }
-    if (!best) { console.warn("no cell for", n.id); continue; }
-    n.c = best.c; n.r = best.r; n.i = idx(best.c, best.r);
-    nodeAt.set(n.i, n);
+  // ---- roads, with the hand fixes (shared with the grid editor and the game) ----
+  for (const f of ["gridroads.js", "data/grid-fix.js"]) {
+    const p = path.join(__dirname, "..", "js", f);
+    if (fs.existsSync(p)) require("vm").runInThisContext(fs.readFileSync(p, "utf8"), { filename: f });
   }
-  const placed = nodes.filter((n) => n.i !== undefined);
-
-  // ---- the road search ----
-  const ewKm = new Float32Array(rows);
-  for (let r = 0; r < rows; r++) ewKm[r] = (CELL_KM * Math.cos((cellLL(0, r)[0] * Math.PI) / 180)) / Math.cos((32 * Math.PI) / 180);
-  const NB = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-  function stepCost(a, b, dc, dr, r) {
-    const ka = cost[a], kb = cost[b];
-    if (ka === 255 || kb === 255) return Infinity;
-    const km = dc && dr ? Math.hypot(ewKm[r], CELL_KM) : dc ? ewKm[r] : CELL_KM;
-    let v = ((ka + kb) / 20) * (km / CELL_KM);
-    const fa = flags[a], fb = flags[b];
-    if ((fb & F.FORD) && !(fa & F.FORD)) v += CROSS.ford / 10;
-    if ((fb & F.MINOR) && !(fa & F.MINOR)) v += CROSS.minor / 10;
-    return v; // in plain-cell units (10 km of flat road)
-  }
-  // Binary heap Dijkstra from one cell, out to a budget.
-  function search(src, budget) {
-    const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
-    const heap = [];
-    const push = (i, d) => { heap.push([d, i]); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
-    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
-    dist[src] = 0; push(src, 0);
-    while (heap.length) {
-      const [d, i] = pop();
-      if (d > dist[i] || d > budget) continue;
-      const c = i % cols, r = (i / cols) | 0;
-      for (const [dc, dr] of NB) {
-        const cc = c + dc, rr = r + dr;
-        if (cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
-        const j = idx(cc, rr), nd = d + stepCost(i, j, dc, dr, r);
-        if (nd < dist[j]) { dist[j] = nd; prev[j] = i; push(j, nd); }
-      }
-    }
-    return { dist, prev };
-  }
-  // A place's shadow: cells within this many steps of it count as passing it.
-  // A road that is nearly as cheap through a third place goes through it
-  // (ALPHA: how much dearer the way through may be).
-  const SHADOW = +(process.env.SHADOW || 1), BUDGET = +(process.env.BUDGET || 75), ALPHA = +(process.env.ALPHA || 1.2); // 75 plain cells = 750 km of flat road
-  const near = new Int32Array(N).fill(-1); // which place a cell lies close by (-1 none, -2 several)
-  placed.forEach((n, k) => {
-    for (let r = n.r - SHADOW; r <= n.r + SHADOW; r++) for (let c = n.c - SHADOW; c <= n.c + SHADOW; c++) {
-      if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
-      const i = idx(c, r);
-      near[i] = near[i] === -1 || near[i] === k ? k : -2;
-    }
+  const fix = S.GRID_FIX || {};
+  const box = { lat1: GEO_BOX.lat1, lon0: GEO_BOX.lon0, pxPerDegLon, pxPerDegLat, yTop, cellPx };
+  const g = S.gridOpen({ km: CELL_KM, cols, rows, box, costArr: cost, flagsArr: flags }, fix);
+  const nodes = S.gridPlaces(M, S.FORT_SITES.main, fix);
+  const { placed, edges, cut } = S.gridRoads(g, nodes, fix, {
+    shadow: +(process.env.SHADOW || 1), budget: +(process.env.BUDGET || 75), alpha: +(process.env.ALPHA || 1.2), why: process.env.WHY,
   });
-  const edges = new Map(); // key -> { a, b, cost, km, cells }
-  const D = placed.map(() => new Float32Array(placed.length).fill(Infinity)); // cost between places
-  const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
-  placed.forEach((A, ka) => {
-    const { dist, prev } = search(A.i, BUDGET);
-    placed.forEach((B, kb) => { D[ka][kb] = dist[B.i]; });
-    placed.forEach((B, kb) => {
-      if (kb === ka || !(dist[B.i] < BUDGET)) return;
-      const cells = [];
-      let clear = true;
-      for (let i = B.i; i !== -1; i = prev[i]) {
-        cells.push(i);
-        const z = near[i];
-        if (z !== -1 && z !== ka && z !== kb) {
-          // a cell near a third place (or near several, one of them a third)
-          if (z >= 0) { clear = false; break; }
-          for (const [k, n] of placed.entries()) if (k !== ka && k !== kb && Math.max(Math.abs(n.c - (i % cols)), Math.abs(n.r - ((i / cols) | 0))) <= SHADOW) { clear = false; break; }
-          if (!clear) break;
-        }
-      }
-      const k = key(A.id, B.id);
-      if (process.env.WHY === k && ka < kb) console.log("WHY", k, "cost", dist[B.i].toFixed(1), clear ? "clear" : "passes near " + (near[cells[cells.length - 1]] >= 0 ? placed[near[cells[cells.length - 1]]].id : "several"), "from", A.c, A.r, "to", B.c, B.r);
-      if (!clear) return;
-      let km = 0;
-      for (let j = 1; j < cells.length; j++) {
-        const a = cells[j - 1], b = cells[j], r = (a / cols) | 0;
-        const dc = (b % cols) - (a % cols), dr = ((b / cols) | 0) - r;
-        km += dc && dr ? Math.hypot(ewKm[r], CELL_KM) : dc ? ewKm[r] : CELL_KM;
-      }
-      const e = { a: A.id, b: B.id, ka, kb, cost: dist[B.i], km: Math.round(km), cells: cells.reverse() };
-      if (!edges.has(k) || edges.get(k).cost > e.cost) edges.set(k, e);
-    });
-  });
-
-  // Through a third place nearly as cheaply: not a road of its own.
-  for (const [k, e] of [...edges]) {
-    const d = Math.min(D[e.ka][e.kb], D[e.kb][e.ka]);
-    const via = placed.find((C, kc) => kc !== e.ka && kc !== e.kb && D[e.ka][kc] + D[kc][e.kb] <= ALPHA * d);
-    if (process.env.WHY === k) console.log("WHY", k, via ? "via " + via.id : "kept");
-    if (via) edges.delete(k);
-  }
+  const key = S.gridKey;
+  console.log(`fixes: ${(fix.cells || []).length} cells, ${(fix.places || []).length} new places, ${(fix.add || []).length} roads added, ${(fix.block || []).length} blocked (${cut.length} of them were found)`);
 
   // ---- compare with the hand roads ----
-  const hand = new Set();
-  for (const [a, b] of M.roads || []) hand.add(key(a, b));
-  for (const [id, s] of Object.entries(S.FORT_SITES.main)) {
-    if (s[1] === "port") continue;
-    for (const end of [s[2]].concat(Array.isArray(s[3]) ? s[3] : [s[3]])) if (end) hand.add(key(id, end));
-  }
+  const hand = S.gridHandRoads(M, S.FORT_SITES.main);
   const nameOf = Object.fromEntries(nodes.map((n) => [n.id, n.name]));
   const label = (k) => k.split("|").map((x) => nameOf[x] || x).join("–");
   const both = [], onlyGrid = [], onlyHand = [];
@@ -304,7 +210,6 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
 
   // ---- the grid for the game ----
   const b64 = (u8) => Buffer.from(u8).toString("base64");
-  const box = { lat1: GEO_BOX.lat1, lon0: GEO_BOX.lon0, pxPerDegLon, pxPerDegLat, yTop, cellPx };
   const file = path.join(__dirname, "..", "js", "data", "grid.js");
   fs.writeFileSync(file, [
     "// The hidden terrain grid (C안), made by tools/mapgen.js --geo --grid. Do not edit by hand.",
@@ -333,7 +238,7 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     else if (f & F.YELLOW) rgb = [150, 120, 70];
     else if (f & F.YANGZI) rgb = [70, 110, 160];
     else {
-      const t = Math.min(1, (cost[i] - 10) / 50); // plain light, mountains dark
+      const t = Math.min(1, (g.cost[i] - 10) / 50); // plain light, mountains dark
       rgb = [Math.round(236 - 150 * t), Math.round(230 - 150 * t), Math.round(214 - 140 * t)];
       if (f & F.MINOR) rgb = [rgb[0] - 40, rgb[1] - 20, rgb[2] + 10];
     }

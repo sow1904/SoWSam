@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>격자 보정 도구</title>
+<!--
+  Grid fix editor for the terrain grid (C안). Serve the repo root over http
+  (python -m http.server 8765) and open /tools/grid-editor.html.
+  It reads js/data/grid.js (the terrain, made by tools/mapgen.js --geo --grid)
+  and js/data/grid-fix.js (the hand fixes), finds the roads live with
+  js/gridroads.js, and saves the fixes back as the whole grid-fix.js.
+-->
+<style>
+  :root {
+    --bg: #f4f1ea; --panel: #fffdf8; --ink: #2a2723; --muted: #7a736a; --line: #ddd6ca;
+    --accent: #b5452f; --accent-ink: #fff; --hand: #2850dc; --grid: #d23a2a; --both: #222; --forced: #8a2be2; --cut: #999;
+    --chip: #efe9de;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.45 "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif; }
+  #app { display: flex; height: 100%; }
+  #stage { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #hover { position: absolute; left: 8px; bottom: 8px; background: rgba(255,253,248,.92); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; pointer-events: none; white-space: nowrap; }
+  #banner { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #fff4d6; border: 1px solid #e3c46c; border-radius: 8px; padding: 6px 10px; display: none; gap: 8px; align-items: center; }
+  #busy { position: absolute; right: 10px; top: 10px; font-size: 12px; color: var(--muted); }
+  aside { width: 340px; flex: none; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; }
+  aside .scroll { overflow: auto; padding: 10px 12px 16px; flex: 1; }
+  h1 { font-size: 15px; margin: 10px 12px 2px; }
+  h2 { font-size: 13px; margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
+  h2 .n { color: var(--muted); font-weight: normal; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  button { font: inherit; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 6px; padding: 3px 9px; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.small { padding: 0 6px; font-size: 12px; }
+  .tools button { min-width: 0; }
+  kbd { font-size: 11px; color: var(--muted); }
+  button.on kbd { color: #ccc; }
+  .kinds button { padding: 2px 7px; }
+  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 3px; border: 1px solid rgba(0,0,0,.25); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 4px; }
+  li:hover { background: var(--chip); }
+  li .t { flex: 1; min-width: 0; cursor: pointer; }
+  li .why { color: var(--muted); font-size: 12px; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
+  .stats div { background: var(--chip); border-radius: 6px; padding: 4px 6px; text-align: center; }
+  .stats b { display: block; font-size: 15px; }
+  .legend { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .legend span { margin-right: 8px; white-space: nowrap; }
+  #info { background: var(--chip); border-radius: 6px; padding: 6px 8px; min-height: 2.5em; }
+  .hint { color: var(--muted); font-size: 12px; margin: 4px 0 0; }
+  details summary { cursor: pointer; font-weight: bold; margin: 14px 0 6px; }
+  .foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 6px; align-items: center; }
+  .foot .st { flex: 1; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hover"></div>
+    <div id="banner"><span>저장하지 않은 작업이 남아 있습니다.</span><button id="restore" class="small primary">이어서 하기</button><button id="discard" class="small">버리기</button></div>
+    <div id="busy"></div>
+  </div>
+  <aside>
+    <h1>격자 보정 도구</h1>
+    <div class="scroll">
+      <div class="row tools" id="tools">
+        <button data-tool="view">보기 <kbd>V</kbd></button>
+        <button data-tool="paint">칸 칠하기 <kbd>B</kbd></button>
+        <button data-tool="add">길 잇기 <kbd>A</kbd></button>
+        <button data-tool="block">길 끊기 <kbd>X</kbd></button>
+        <button data-tool="move">장소 옮기기 <kbd>M</kbd></button>
+      </div>
+      <div id="paintOpts" style="margin-top:8px">
+        <div class="row kinds" id="kinds"></div>
+        <div class="row" style="margin-top:6px">붓 크기
+          <button data-size="1" class="small">1칸</button><button data-size="3" class="small">3×3</button>
+          <span class="hint" style="margin:0">[ ] 로 바꾸기</span>
+        </div>
+      </div>
+      <p class="hint" id="toolHint"></p>
+
+      <h2>선택</h2>
+      <div id="info">길이나 장소를 누르면 여기에 나옵니다.</div>
+
+      <div class="stats" id="stats"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--both)"></i>손 길과 같음</span>
+        <span><i class="sw" style="background:var(--grid)"></i>격자에만</span>
+        <span><i class="sw" style="background:var(--hand)"></i>손 길에만(점선)</span>
+        <span><i class="sw" style="background:var(--forced)"></i>강제로 이음</span>
+        <span><i class="sw" style="background:var(--cut)"></i>끊음</span>
+      </div>
+
+      <h2>손 길에만 있음 <span class="n" id="nHand"></span></h2>
+      <p class="hint">지금 노드 지도에는 있는데 격자에서 안 나온 길. 경유지가 맞으면 그대로 두고, 길이 따로 있어야 하면 [잇기].</p>
+      <ul id="listHand"></ul>
+
+      <h2>격자에만 있음 <span class="n" id="nGrid"></span></h2>
+      <p class="hint">격자가 새로 찾은 길. 실제로 없던 길이면 [끊기]. 아니면 칸을 칠해서 막을 수도 있습니다.</p>
+      <ul id="listGrid"></ul>
+
+      <details open>
+        <summary>보정 목록</summary>
+        <h2>강제로 이은 길 <span class="n" id="nAdd"></span></h2><ul id="listAdd"></ul>
+        <h2>끊은 길 <span class="n" id="nBlock"></span></h2><ul id="listBlock"></ul>
+        <h2>옮긴 장소 <span class="n" id="nAt"></span></h2><ul id="listAt"></ul>
+        <h2>새 장소 <span class="n" id="nPlaces"></span> <button class="small" id="newPlace">+ 새 장소</button></h2><ul id="listPlaces"></ul>
+        <h2>칠한 칸 <span class="n" id="nCells"></span> <button class="small" id="clearCells">모두 지우기</button></h2>
+      </details>
+
+      <details>
+        <summary>도움말</summary>
+        <p class="hint">
+          · 휠: 확대/축소. 오른쪽 버튼 끌기(또는 스페이스+끌기): 지도 이동. 보기 도구에서는 왼쪽 끌기로도 이동.<br>
+          · 칸 비용은 평지 한 칸(10km 평탄한 길)을 1로 봅니다. 산 칸이 8이면 평지 8칸만큼 걸립니다.<br>
+          · 막힘 칸은 지나갈 수 없습니다. 나루는 황하·장강 칸을 건널 수 있게 엽니다.<br>
+          · 길은 두 장소의 가장 싼 경로가 다른 장소 곁(1칸)을 지나지 않고, 다른 장소를 거치는 길보다 20% 넘게 쌀 때만 생깁니다.<br>
+          · 고친 내용은 브라우저에 자동으로 남지만, 게임에 들어가려면 [저장]으로 js/data/grid-fix.js 에 써야 합니다.<br>
+          · Ctrl+Z 되돌리기, Ctrl+Y 다시하기, Ctrl+S 저장, Esc 선택 취소.
+        </p>
+      </details>
+    </div>
+    <div class="foot">
+      <span class="st" id="saveState"></span>
+      <button id="undo" class="small" title="Ctrl+Z">되돌리기</button>
+      <button id="save" class="primary" title="Ctrl+S">저장</button>
+    </div>
+  </aside>
+</div>
+
+<script src="../js/data/map.js"></script>
+<script src="../js/forts.js"></script>
+<script src="../js/data/grid.js"></script>
+<script src="../js/data/grid-fix.js"></script>
+<script src="../js/gridroads.js"></script>
+<script>
+(function () {
+  "use strict";
+  const S = globalThis.SAM, F = S.GRID_FLAGS, M = S.MAPS.main, SITES = S.FORT_SITES.main;
+  const DRAFT_KEY = "sowsam-grid-fix-draft";
+  const $ = (id) => document.getElementById(id);
+  const cv = $("cv"), ctx = cv.getContext("2d");
+
+  if (!S.GRID) { document.body.innerHTML = "<p style='padding:20px'>js/data/grid.js 가 없습니다. <code>node tools/mapgen.js out.png --geo --grid</code> 로 먼저 만드세요.</p>"; return; }
+
+  // ---------- the fixes being edited ----------
+  const norm = (f) => ({ places: (f.places || []).map((x) => x.slice()), cells: (f.cells || []).map((x) => x.slice()), add: (f.add || []).map((x) => x.slice()), block: (f.block || []).map((x) => x.slice()), at: Object.assign({}, f.at || {}) });
+  let fix = norm(S.GRID_FIX || {});
+  const fileText = serialize(fix); // as on disk
+  let savedText = fileText;
+  const undoStack = [], redoStack = [];
+  const key = S.gridKey;
+
+  // ---------- computed ----------
+  let g, res, hand, places, byId, nameOf, base, baseCtx;
+  const KINDS = [
+    ["plain", "평지", "#ece6d6"], ["hill", "구릉", "#c9bfa8"], ["rough", "험지", "#9b917c"], ["mountain", "산", "#5e574b"],
+    ["wall", "막힘", "#1d1b19"], ["ford", "나루", "#fad228"], ["erase", "원래대로", "#ffffff"],
+  ];
+  let tool = "view", kind = "mountain", brush = 1;
+  let sel = null; // { type: "road"|"hand"|"cut"|"place", key|id }
+  let pendingA = null; // first place for 길 잇기
+  let dragPlace = null, painting = false, paintedThisStroke = false;
+
+  function recompute() {
+    const t = performance.now();
+    g = S.gridOpen(S.GRID, fix);
+    places = S.gridPlaces(M, SITES, fix);
+    res = S.gridRoads(g, places, fix, { log: () => {} });
+    hand = S.gridHandRoads(M, SITES);
+    byId = Object.fromEntries(res.placed.map((n) => [n.id, n]));
+    nameOf = Object.fromEntries(places.map((n) => [n.id, n.name]));
+    drawBase();
+    renderPanel();
+    draw();
+    $("busy").textContent = `길 ${res.edges.size}개 · ${Math.round(performance.now() - t)}ms`;
+  }
+
+  // ---------- the terrain picture: one pixel per cell ----------
+  function drawBase() {
+    if (!base) { base = document.createElement("canvas"); base.width = g.cols; base.height = g.rows; baseCtx = base.getContext("2d"); }
+    const img = baseCtx.createImageData(g.cols, g.rows), d = img.data;
+    for (let i = 0; i < g.N; i++) {
+      const f = g.flags[i], k = g.cost[i];
+      let rgb;
+      if (f & F.LAKE || !(f & F.LAND)) rgb = [168, 190, 205];
+      else if (f & F.FORD) rgb = [250, 210, 40];
+      else if (f & F.YELLOW && k === 255) rgb = [150, 120, 70];
+      else if (f & F.YANGZI && k === 255) rgb = [70, 110, 160];
+      else if (k === 255) rgb = [29, 27, 25];
+      else {
+        const t = Math.min(1, (k - 10) / 60);
+        rgb = [Math.round(240 - 160 * t), Math.round(235 - 160 * t), Math.round(220 - 150 * t)];
+        if (f & F.MINOR) rgb = [rgb[0] - 50, rgb[1] - 25, rgb[2] + 15];
+      }
+      d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255;
+    }
+    baseCtx.putImageData(img, 0, 0);
+  }
+
+  // ---------- view ----------
+  const view = { s: 4, x: 0, y: 0 };
+  function resize() {
+    const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+    draw();
+  }
+  function fitTo(c0, r0, c1, r1) {
+    const r = cv.getBoundingClientRect();
+    view.s = Math.min(r.width / (c1 - c0), r.height / (r1 - r0));
+    view.x = r.width / 2 - ((c0 + c1) / 2) * view.s;
+    view.y = r.height / 2 - ((r0 + r1) / 2) * view.s;
+  }
+  const toCell = (mx, my) => [(mx - view.x) / view.s, (my - view.y) / view.s];
+  const mouse = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function draw() {
+    if (!g) return;
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#a8becd"; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(base, 0, 0);
+    const px = 1 / view.s; // one screen pixel in cell units
+    // painted cells
+    ctx.lineWidth = 1.5 * px; ctx.strokeStyle = "#e07b00";
+    for (const [c, r] of fix.cells) ctx.strokeRect(c + px, r + px, 1 - 2 * px, 1 - 2 * px);
+    // roads
+    const path = (cells) => { ctx.beginPath(); cells.forEach((i, k) => { const c = (i % g.cols) + 0.5, r = ((i / g.cols) | 0) + 0.5; k ? ctx.lineTo(c, r) : ctx.moveTo(c, r); }); ctx.stroke(); };
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    ctx.setLineDash([4 * px, 3 * px]); ctx.lineWidth = 1.5 * px; ctx.strokeStyle = css("--cut");
+    for (const e of res.cut) path(e.cells);
+    ctx.strokeStyle = css("--hand");
+    for (const k of hand) if (!res.edges.has(k)) { const [a, b] = k.split("|").map((x) => byId[x]); if (a && b) { ctx.beginPath(); ctx.moveTo(a.c + 0.5, a.r + 0.5); ctx.lineTo(b.c + 0.5, b.r + 0.5); ctx.stroke(); } }
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2 * px;
+    for (const [k, e] of res.edges) { ctx.strokeStyle = e.forced ? css("--forced") : hand.has(k) ? css("--both") : css("--grid"); path(e.cells); }
+    // selection
+    if (sel && (sel.type === "road" || sel.type === "cut")) {
+      const e = sel.type === "road" ? res.edges.get(sel.key) : res.cut.find((x) => key(x.a, x.b) === sel.key);
+      if (e) { ctx.lineWidth = 6 * px; ctx.strokeStyle = "rgba(255,170,0,.55)"; path(e.cells); }
+    }
+    if (sel && sel.type === "hand") { const [a, b] = sel.key.split("|").map((x) => byId[x]); if (a && b) { ctx.lineWidth = 6 * px; ctx.strokeStyle = "rgba(255,170,0,.55)"; ctx.beginPath(); ctx.moveTo(a.c + 0.5, a.r + 0.5); ctx.lineTo(b.c + 0.5, b.r + 0.5); ctx.stroke(); } }
+    // places
+    const m = Math.max(1, 7 * px);
+    for (const n of res.placed) {
+      const x = n.c + 0.5, y = n.r + 0.5;
+      ctx.fillStyle = n.extra ? "#ff00c8" : n.kind === "city" ? "#fff" : n.kind === "way" ? "#b6e3a8" : "#3cc85a";
+      ctx.strokeStyle = n.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (n.fixedAt ? 2.5 : 1.2) * px;
+      if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
+      else { ctx.beginPath(); ctx.moveTo(x, y - m * 0.6); ctx.lineTo(x + m * 0.6, y); ctx.lineTo(x, y + m * 0.6); ctx.lineTo(x - m * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+      if ((pendingA && pendingA === n.id) || (sel && sel.type === "place" && sel.id === n.id)) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
+    }
+    // names, in screen space
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (view.s >= 2.2) {
+      ctx.font = `${view.s >= 5 ? 13 : 11}px "Malgun Gothic", sans-serif`; ctx.textBaseline = "middle";
+      ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,253,248,.9)"; ctx.fillStyle = "#2a2723";
+      for (const n of res.placed) {
+        if (n.kind !== "city" && view.s < 3.5) continue;
+        const sx = view.x + (n.c + 0.5) * view.s + 7, sy = view.y + (n.r + 0.5) * view.s;
+        ctx.strokeText(n.name, sx, sy); ctx.fillText(n.name, sx, sy);
+      }
+    }
+    // the dragged place
+    if (dragPlace && dragPlace.to) {
+      const [c, r] = dragPlace.to;
+      ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
+      ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 / view.s; ctx.strokeRect(c, r, 1, 1);
+    }
+    // brush outline
+    if (tool === "paint" && hoverCell) {
+      ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
+      const h = (brush - 1) / 2;
+      ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 1.5 / view.s; ctx.strokeRect(hoverCell[0] - h, hoverCell[1] - h, brush, brush);
+    }
+  }
+
+  // ---------- picking ----------
+  function placeAt(cx, cy) {
+    let best = null, bd = Math.max(1.2, 9 / view.s);
+    for (const n of res.placed) { const d = Math.hypot(n.c + 0.5 - cx, n.r + 0.5 - cy); if (d < bd) { bd = d; best = n; } }
+    return best;
+  }
+  function segDist(px_, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    let t = L ? ((px_ - ax) * dx + (py - ay) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px_ - ax - t * dx, py - ay - t * dy);
+  }
+  function roadAt(cx, cy) {
+    let best = null, bd = Math.max(0.8, 7 / view.s);
+    const tryCells = (cells, type, k) => {
+      for (let j = 1; j < cells.length; j++) {
+        const a = cells[j - 1], b = cells[j];
+        const d = segDist(cx, cy, (a % g.cols) + 0.5, ((a / g.cols) | 0) + 0.5, (b % g.cols) + 0.5, ((b / g.cols) | 0) + 0.5);
+        if (d < bd) { bd = d; best = { type, key: k }; }
+      }
+    };
+    for (const [k, e] of res.edges) tryCells(e.cells, "road", k);
+    for (const e of res.cut) tryCells(e.cells, "cut", key(e.a, e.b));
+    for (const k of hand) if (!res.edges.has(k)) {
+      const [a, b] = k.split("|").map((x) => byId[x]);
+      if (!a || !b) continue;
+      const d = segDist(cx, cy, a.c + 0.5, a.r + 0.5, b.c + 0.5, b.r + 0.5);
+      if (d < bd) { bd = d; best = { type: "hand", key: k }; }
+    }
+    return best;
+  }
+
+  // ---------- changes ----------
+  function change(fn) {
+    undoStack.push(JSON.stringify(fix)); if (undoStack.length > 200) undoStack.shift();
+    redoStack.length = 0;
+    fn();
+    afterChange();
+  }
+  function afterChange() {
+    const text = serialize(fix);
+    try { if (text !== savedText) localStorage.setItem(DRAFT_KEY, text); else localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    recompute();
+  }
+  const hasPair = (list, a, b) => list.findIndex(([x, y]) => key(x, y) === key(a, b));
+  function toggleAdd(a, b) {
+    change(() => {
+      const i = hasPair(fix.add, a, b);
+      if (i >= 0) fix.add.splice(i, 1); else fix.add.push([a, b]);
+      const j = hasPair(fix.block, a, b); if (j >= 0) fix.block.splice(j, 1);
+    });
+  }
+  function toggleBlock(a, b) {
+    change(() => {
+      const i = hasPair(fix.block, a, b);
+      if (i >= 0) fix.block.splice(i, 1); else fix.block.push([a, b]);
+      const j = hasPair(fix.add, a, b); if (j >= 0) fix.add.splice(j, 1);
+    });
+  }
+  function paintAt(cx, cy) {
+    const h = (brush - 1) / 2, c0 = Math.floor(cx), r0 = Math.floor(cy);
+    let changed = false;
+    for (let r = r0 - h; r <= r0 + h; r++) for (let c = c0 - h; c <= c0 + h; c++) {
+      if (c < 0 || r < 0 || c >= g.cols || r >= g.rows) continue;
+      const i = fix.cells.findIndex(([x, y]) => x === c && y === r);
+      if (kind === "erase") { if (i >= 0) { fix.cells.splice(i, 1); changed = true; } continue; }
+      if (i >= 0 && fix.cells[i][2] === kind) continue;
+      if (i >= 0) fix.cells[i][2] = kind; else fix.cells.push([c, r, kind]);
+      changed = true;
+    }
+    return changed;
+  }
+
+  // ---------- mouse ----------
+  let pan = null, spaceDown = false, hoverCell = null;
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  cv.addEventListener("mousedown", (e) => {
+    const [mx, my] = mouse(e), [cx, cy] = toCell(mx, my);
+    if (e.button === 2 || e.button === 1 || spaceDown) { pan = { mx, my, x: view.x, y: view.y }; return; }
+    if (e.button !== 0) return;
+    if (tool === "paint") {
+      undoStack.push(JSON.stringify(fix)); redoStack.length = 0;
+      painting = [cx, cy]; paintedThisStroke = paintAt(cx, cy);
+      if (paintedThisStroke) { g = S.gridOpen(S.GRID, fix); drawBase(); draw(); }
+      return;
+    }
+    if (tool === "move") {
+      const n = placeAt(cx, cy);
+      if (n) { dragPlace = { id: n.id, to: null }; sel = { type: "place", id: n.id }; showInfo(); }
+      return;
+    }
+    if (tool === "add") {
+      const n = placeAt(cx, cy);
+      if (!n) { pendingA = null; draw(); return; }
+      if (!pendingA) { pendingA = n.id; sel = { type: "place", id: n.id }; showInfo(); draw(); return; }
+      if (pendingA !== n.id) { const a = pendingA; pendingA = null; toggleAdd(a, n.id); sel = { type: "road", key: key(a, n.id) }; showInfo(); }
+      return;
+    }
+    if (tool === "block") {
+      const hit = roadAt(cx, cy);
+      if (hit && hit.type !== "hand") { const [a, b] = hit.key.split("|"); toggleBlock(a, b); sel = hit; showInfo(); }
+      return;
+    }
+    // view
+    const n = placeAt(cx, cy), hit = n ? null : roadAt(cx, cy);
+    if (n) sel = { type: "place", id: n.id };
+    else if (hit) sel = hit;
+    else { sel = null; pan = { mx, my, x: view.x, y: view.y }; }
+    showInfo(); draw();
+  });
+  window.addEventListener("mousemove", (e) => {
+    const [mx, my] = mouse(e), [cx, cy] = toCell(mx, my);
+    if (pan) { view.x = pan.x + mx - pan.mx; view.y = pan.y + my - pan.my; draw(); return; }
+    const c = Math.floor(cx), r = Math.floor(cy);
+    hoverCell = c >= 0 && r >= 0 && c < g.cols && r < g.rows ? [c, r] : null;
+    showHover();
+    if (painting) {
+      // every cell along the stroke, so a fast drag leaves no gaps
+      const [px0, py0] = painting, n = Math.max(1, Math.ceil(Math.hypot(cx - px0, cy - py0) * 2));
+      let any = false;
+      for (let k = 1; k <= n; k++) any = paintAt(px0 + ((cx - px0) * k) / n, py0 + ((cy - py0) * k) / n) || any;
+      painting = [cx, cy];
+      if (any) { paintedThisStroke = true; g = S.gridOpen(S.GRID, fix); drawBase(); }
+      draw(); return;
+    }
+    if (dragPlace) { dragPlace.to = hoverCell; draw(); return; }
+    if (tool === "paint") draw();
+  });
+  window.addEventListener("mouseup", () => {
+    if (pan) { pan = null; return; }
+    if (painting) { painting = false; if (paintedThisStroke) afterChange(); else undoStack.pop(); return; }
+    if (dragPlace) {
+      const { id, to } = dragPlace; dragPlace = null;
+      const n = byId[id];
+      if (to && g.cost[g.idx(to[0], to[1])] === 255) { alert("지나갈 수 없는 칸(강·바다·막힘)에는 놓을 수 없습니다."); draw(); }
+      else if (to && res.placed.some((p) => p.id !== id && p.c === to[0] && p.r === to[1])) { alert("다른 장소가 있는 칸입니다."); draw(); }
+      else if (to && n && (to[0] !== n.c || to[1] !== n.r)) change(() => { fix.at[id] = to; });
+      else draw();
+    }
+  });
+  cv.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const [mx, my] = mouse(e), [cx, cy] = toCell(mx, my);
+    view.s = Math.max(1, Math.min(40, view.s * Math.pow(1.0015, -e.deltaY)));
+    view.x = mx - cx * view.s; view.y = my - cy * view.s;
+    draw();
+  }, { passive: false });
+
+  // ---------- keys ----------
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.ctrlKey && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+    if (e.ctrlKey && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+    if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === " ") { spaceDown = true; e.preventDefault(); return; }
+    const t = { v: "view", b: "paint", a: "add", x: "block", m: "move" }[e.key.toLowerCase()];
+    if (t) setTool(t);
+    if (e.key === "[") setBrush(1);
+    if (e.key === "]") setBrush(3);
+    if (e.key === "Escape") { pendingA = null; sel = null; showInfo(); draw(); }
+  });
+  window.addEventListener("keyup", (e) => { if (e.key === " ") spaceDown = false; });
+
+  function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(fix)); fix = JSON.parse(undoStack.pop()); afterChange(); }
+  function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(fix)); fix = JSON.parse(redoStack.pop()); afterChange(); }
+
+  // ---------- tools ----------
+  const HINTS = {
+    view: "장소나 길을 눌러 정보를 봅니다. 빈 곳을 끌면 지도가 움직입니다.",
+    paint: "왼쪽 버튼으로 칸을 칠합니다. 칠한 칸은 주황 테두리. [원래대로]로 칠한 것을 지웁니다.",
+    add: "장소 둘을 차례로 누르면 그 사이에 길을 강제로 잇습니다. 이미 이은 길이면 풀립니다.",
+    block: "길을 누르면 끊습니다. 끊은 길(회색 점선)이나 강제로 이은 길(보라)을 누르면 풀립니다.",
+    move: "장소를 끌어 다른 칸에 놓습니다. 강의 맞은편 기슭에 잘못 놓인 성 등을 바로잡을 때 씁니다.",
+  };
+  function setTool(t) {
+    tool = t; pendingA = null;
+    for (const b of document.querySelectorAll("#tools button")) b.classList.toggle("on", b.dataset.tool === t);
+    $("paintOpts").style.display = t === "paint" ? "" : "none";
+    $("toolHint").textContent = HINTS[t];
+    cv.style.cursor = t === "view" ? "default" : "crosshair";
+    draw();
+  }
+  function setBrush(n) { brush = n; for (const b of document.querySelectorAll("[data-size]")) b.classList.toggle("on", +b.dataset.size === n); draw(); }
+  for (const b of document.querySelectorAll("#tools button")) b.onclick = () => setTool(b.dataset.tool);
+  for (const b of document.querySelectorAll("[data-size]")) b.onclick = () => setBrush(+b.dataset.size);
+  for (const [k, label, color] of KINDS) {
+    const b = document.createElement("button");
+    b.innerHTML = `<i class="sw" style="background:${color}"></i>${label}`;
+    b.title = k === "erase" ? "칠한 것을 지움" : k === "ford" ? "강 칸을 건널 수 있게" : `비용 ${(S.GRID_BRUSH[k] / 10)}배`;
+    b.onclick = () => { kind = k; for (const x of $("kinds").children) x.classList.toggle("on", x === b); };
+    if (k === kind) b.classList.add("on");
+    $("kinds").appendChild(b);
+  }
+
+  // ---------- panel ----------
+  const nm = (id) => nameOf[id] || id;
+  const pairName = (k) => k.split("|").map(nm).join("–");
+  const rough = (e) => (e.cost * g.km / Math.max(1, e.km)).toFixed(2);
+  function li(text, why, buttons, onPick) {
+    const el = document.createElement("li");
+    const t = document.createElement("span"); t.className = "t"; t.textContent = text; t.onclick = onPick;
+    el.appendChild(t);
+    if (why) { const w = document.createElement("span"); w.className = "why"; w.textContent = why; el.appendChild(w); }
+    for (const [label, fn] of buttons) { const b = document.createElement("button"); b.className = "small"; b.textContent = label; b.onclick = fn; el.appendChild(b); }
+    return el;
+  }
+  function focusPair(a, b, type, k) {
+    const A = byId[a], B = byId[b];
+    if (A && B) {
+      const pad = 12, c0 = Math.min(A.c, B.c) - pad, c1 = Math.max(A.c, B.c) + pad, r0 = Math.min(A.r, B.r) - pad, r1 = Math.max(A.r, B.r) + pad;
+      fitTo(c0, r0, c1, r1);
+    }
+    sel = { type, key: k }; showInfo(); draw();
+  }
+  function focusPlace(id) { const n = byId[id]; if (n) fitTo(n.c - 25, n.r - 25, n.c + 25, n.r + 25); sel = { type: "place", id }; showInfo(); draw(); }
+  function whyText(k) {
+    const d = res.dropped.get(k);
+    if (!d) return "예산(750km) 밖";
+    return d.via ? `${nm(d.via)} 경유` : `${nm(d.near)} 곁을 지남`;
+  }
+  function renderPanel() {
+    let both = 0; const onlyGrid = [], onlyHand = [];
+    for (const [k, e] of res.edges) { if (e.forced) continue; if (hand.has(k)) both++; else onlyGrid.push([k, e]); }
+    for (const k of hand) if (!res.edges.has(k)) onlyHand.push(k);
+    $("stats").innerHTML = `<div><b>${res.edges.size}</b>찾은 길</div><div><b>${both}</b>같음</div><div><b>${onlyGrid.length}</b>격자에만</div><div><b>${onlyHand.length}</b>손 길에만</div>`;
+    $("nHand").textContent = onlyHand.length; $("nGrid").textContent = onlyGrid.length;
+    const lh = $("listHand"); lh.replaceChildren();
+    const isBlocked = (k) => fix.block.some(([a, b]) => key(a, b) === k);
+    for (const k of onlyHand.sort()) {
+      const [a, b] = k.split("|");
+      lh.appendChild(li(pairName(k), isBlocked(k) ? "끊음" : whyText(k), [["잇기", () => toggleAdd(a, b)]], () => focusPair(a, b, "hand", k)));
+    }
+    const lg = $("listGrid"); lg.replaceChildren();
+    for (const [k, e] of onlyGrid.sort((x, y) => y[1].km - x[1].km)) {
+      lg.appendChild(li(pairName(k), `${e.km}km ×${rough(e)}`, [["끊기", () => toggleBlock(e.a, e.b)]], () => focusPair(e.a, e.b, "road", k)));
+    }
+    const fill = (id, nid, items) => { const u = $(id); u.replaceChildren(...items); $(nid).textContent = items.length; };
+    fill("listAdd", "nAdd", fix.add.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.edges.has(key(a, b)) ? `${res.edges.get(key(a, b)).km}km` : "길 없음", [["풀기", () => toggleAdd(a, b)]], () => focusPair(a, b, "road", key(a, b)))));
+    fill("listBlock", "nBlock", fix.block.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.cut.some((e) => key(e.a, e.b) === key(a, b)) ? "" : "지금은 원래 없음", [["풀기", () => toggleBlock(a, b)]], () => focusPair(a, b, "cut", key(a, b)))));
+    fill("listAt", "nAt", Object.entries(fix.at).map(([id, [c, r]]) => li(nm(id), `${c},${r}`, [["원래 자리", () => change(() => { delete fix.at[id]; })]], () => focusPlace(id))));
+    fill("listPlaces", "nPlaces", fix.places.map(([id, name, lat, lon]) => li(`${name} (${id})`, `${lat.toFixed(2)}, ${lon.toFixed(2)}`, [["삭제", () => { if (confirm(`${name}을(를) 지울까요?`)) change(() => { fix.places = fix.places.filter((p) => p[0] !== id); delete fix.at[id]; fix.add = fix.add.filter(([a, b]) => a !== id && b !== id); fix.block = fix.block.filter(([a, b]) => a !== id && b !== id); }); }]], () => focusPlace(id))));
+    $("nCells").textContent = fix.cells.length;
+    const dirty = serialize(fix) !== savedText;
+    $("saveState").textContent = dirty ? "저장 안 됨 (브라우저에는 남아 있음)" : "저장됨";
+    $("undo").disabled = !undoStack.length;
+    showInfo();
+  }
+  function showInfo() {
+    const box = $("info");
+    if (!sel) { box.textContent = pendingA ? `${nm(pendingA)} → 이을 장소를 누르세요 (Esc 취소)` : "길이나 장소를 누르면 여기에 나옵니다."; return; }
+    if (sel.type === "place") {
+      const n = byId[sel.id] || places.find((p) => p.id === sel.id);
+      if (!n) { box.textContent = ""; return; }
+      const kindName = { city: "성", fort: "요새", pass: "관문", way: "길목 터" }[n.kind] || n.kind;
+      const roads = [...res.edges.values()].filter((e) => e.a === n.id || e.b === n.id).map((e) => `${nm(e.a === n.id ? e.b : e.a)} ${e.km}km`);
+      box.innerHTML = `<b>${n.name}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "");
+      return;
+    }
+    const [a, b] = sel.key.split("|");
+    const e = res.edges.get(sel.key) || res.cut.find((x) => key(x.a, x.b) === sel.key);
+    const state = sel.type === "cut" ? "끊은 길" : sel.type === "hand" ? "손 길에만 있음 · " + whyText(sel.key) : e && e.forced ? "강제로 이은 길" : hand.has(sel.key) ? "손 길과 같음" : "격자에만 있음";
+    box.innerHTML = `<b>${nm(a)}–${nm(b)}</b> <span class="why">${state}</span>` + (e ? `<br>${e.km}km · 비용 평지 ${e.cost.toFixed(1)}칸 · 험한 정도 ×${rough(e)}` : "");
+  }
+  function showHover() {
+    const h = $("hover");
+    if (!hoverCell) { h.textContent = ""; return; }
+    const [c, r] = hoverCell, i = g.idx(c, r), f = g.flags[i], k = g.cost[i];
+    const [la, lo] = g.cellLL(c, r);
+    const tags = [];
+    if (!(f & F.LAND)) tags.push(f & F.LAKE ? "호수" : "바다");
+    if (f & F.YELLOW) tags.push("황하"); if (f & F.YANGZI) tags.push("장강"); if (f & F.MINOR) tags.push("강"); if (f & F.FORD) tags.push("나루");
+    const painted = fix.cells.find(([x, y]) => x === c && y === r);
+    const base0 = g.baseCost[i];
+    h.textContent = `칸 ${c},${r} · ${la.toFixed(2)}°N ${lo.toFixed(2)}°E · 비용 ${k === 255 ? "막힘" : "×" + (k / 10).toFixed(1)}` +
+      (tags.length ? " · " + tags.join(" ") : "") + (painted ? ` · 칠함(${(KINDS.find((x) => x[0] === painted[2]) || [, painted[2]])[1]}, 원래 ${base0 === 255 ? "막힘" : "×" + (base0 / 10).toFixed(1)})` : "");
+  }
+
+  $("newPlace").onclick = () => {
+    const name = prompt("새 장소 이름 (예: 백마)"); if (!name) return;
+    const id = prompt("영문 id (예: baima)", ""); if (!id || !/^[a-z][a-z0-9_]*$/.test(id)) { if (id) alert("id는 영문 소문자로 시작하고 영문 소문자·숫자·_ 만 씁니다."); return; }
+    if (places.some((p) => p.id === id)) { alert("이미 있는 id입니다."); return; }
+    const kindIn = prompt("종류: fort(요새) / pass(관문) / way(길목 터)", "fort"); if (!kindIn) return;
+    alert("지도에서 놓을 칸을 누르세요.");
+    const once = (e) => {
+      if (e.button !== 0) return;
+      e.stopImmediatePropagation();
+      cv.removeEventListener("mousedown", once, true);
+      const [cx, cy] = toCell(...mouse(e)), c = Math.floor(cx), r = Math.floor(cy);
+      const [la, lo] = g.cellLL(c, r);
+      change(() => { fix.places.push([id, name, +la.toFixed(2), +lo.toFixed(2), kindIn]); });
+      focusPlace(id);
+    };
+    cv.addEventListener("mousedown", once, true);
+  };
+  $("clearCells").onclick = () => { if (fix.cells.length && confirm(`칠한 칸 ${fix.cells.length}개를 모두 지울까요?`)) change(() => { fix.cells = []; }); };
+  $("undo").onclick = undo;
+
+  // ---------- saving: the whole grid-fix.js ----------
+  function serialize(f) {
+    const q = (s) => JSON.stringify(s);
+    const nameOf0 = Object.fromEntries(S.gridPlaces(M, SITES, f).map((n) => [n.id, n.name]));
+    const n0 = (id) => nameOf0[id] || id;
+    const pairs = (list) => list.slice().sort((x, y) => (n0(x[0]) + n0(x[1])).localeCompare(n0(y[0]) + n0(y[1]), "ko"))
+      .map(([a, b, note]) => `      [${q(a)}, ${q(b)}${note ? ", " + q(note) : ""}], // ${n0(a)}–${n0(b)}`);
+    const cells = f.cells.slice().sort((x, y) => x[1] - y[1] || x[0] - y[0]);
+    const cellLines = [];
+    for (let j = 0; j < cells.length; j += 6) cellLines.push("      " + cells.slice(j, j + 6).map(([c, r, v]) => `[${c}, ${r}, ${q(v)}]`).join(", ") + ",");
+    const at = Object.entries(f.at).sort((x, y) => x[0].localeCompare(y[0])).map(([id, [c, r]]) => `      ${id}: [${c}, ${r}], // ${n0(id)}`);
+    const places = f.places.map(([id, name, lat, lon, kind, note]) => `      [${q(id)}, ${q(name)}, ${lat}, ${lon}, ${q(kind || "fort")}${note ? ", " + q(note) : ""}],`);
+    const block = (name, lines) => lines.length ? [`    ${name}: [`, ...lines, "    ],"] : [`    ${name}: [],`];
+    return [
+      "// Hand fixes on the terrain grid (C안). Edited with tools/grid-editor.html",
+      "// (it saves this whole file), or by hand. Read by js/gridroads.js.",
+      "//   places: [id, name, lat, lon, kind, note?]  new places not in the game yet",
+      "//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank)",
+      "//   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)",
+      "//   add:    [a, b, note?]  a road the grid must have, even through another place",
+      "//   block:  [a, b, note?]  a road the grid must not have",
+      "// The names after // are written by the editor from the ids.",
+      "(function () {",
+      "  const S = (globalThis.SAM = globalThis.SAM || {});",
+      "  S.GRID_FIX = {",
+      ...block("places", places),
+      ...(at.length ? ["    at: {", ...at, "    },"] : ["    at: {},"]),
+      ...block("cells", cellLines),
+      ...block("add", pairs(f.add)),
+      ...block("block", pairs(f.block)),
+      "  };",
+      "})();",
+      "",
+    ].join("\n");
+  }
+  let fileHandle = null;
+  async function save() {
+    const text = serialize(fix);
+    try {
+      if (window.showSaveFilePicker) {
+        if (!fileHandle) fileHandle = await window.showSaveFilePicker({ suggestedName: "grid-fix.js", types: [{ description: "JavaScript", accept: { "text/javascript": [".js"] } }] });
+        const w = await fileHandle.createWritable(); await w.write(text); await w.close();
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/javascript" })); a.download = "grid-fix.js"; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        alert("grid-fix.js 를 내려받았습니다. SoWSam/js/data/grid-fix.js 에 덮어쓰세요.");
+      }
+      savedText = text;
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+      renderPanel();
+    } catch (e) { if (e.name !== "AbortError") alert("저장하지 못했습니다: " + e.message); }
+  }
+  $("save").onclick = save;
+  window.addEventListener("beforeunload", (e) => { if (serialize(fix) !== savedText) { e.preventDefault(); e.returnValue = ""; } });
+
+  // A draft left from last time (the browser keeps it until saved).
+  let draft = null;
+  try { draft = localStorage.getItem(DRAFT_KEY); } catch (e) {}
+  if (draft && draft !== fileText) {
+    $("banner").style.display = "flex";
+    $("restore").onclick = () => {
+      try { const T = {}; new Function("globalThis", draft)(T); undoStack.push(JSON.stringify(fix)); fix = norm(T.SAM.GRID_FIX); afterChange(); } catch (e) { alert("불러오지 못했습니다: " + e.message); }
+      $("banner").style.display = "none";
+    };
+    $("discard").onclick = () => { try { localStorage.removeItem(DRAFT_KEY); } catch (e) {} $("banner").style.display = "none"; };
+  }
+
+  // ---------- start ----------
+  window.addEventListener("resize", resize);
+  setTool("view"); setBrush(1);
+  recompute();
+  resize();
+  const ly = byId.henan || res.placed[0];
+  fitTo(ly.c - 60, ly.r - 45, ly.c + 60, ly.r + 45);
+  draw();
+  window.GRID_EDITOR = { get fix() { return fix; }, get res() { return res; }, serialize }; // for debugging
+})();
+</script>
+</body>
+</html>
