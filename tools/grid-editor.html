@@ -90,6 +90,7 @@
 
       <div class="stats" id="stats"></div>
       <div class="legend">
+        지형(실제 고도에서 자동): <span><i class="sw" style="background:#f0ebdc"></i>×1</span><span><i class="sw" style="background:#d6c4a0"></i>×2</span><span><i class="sw" style="background:#a0805c"></i>×4</span><span><i class="sw" style="background:#544030"></i>×8 이상</span><br>
         <span><i class="sw" style="background:var(--both)"></i>손 길과 같음</span>
         <span><i class="sw" style="background:var(--grid)"></i>격자에만</span>
         <span><i class="sw" style="background:var(--hand)"></i>손 길에만(점선)</span>
@@ -160,7 +161,7 @@
   // ---------- computed ----------
   let g, res, hand, places, byId, nameOf, base, baseCtx;
   const KINDS = [
-    ["plain", "평지", "#ece6d6"], ["hill", "구릉", "#c9bfa8"], ["rough", "험지", "#9b917c"], ["mountain", "산", "#5e574b"],
+    ["plain", "평지 ×1", "#f0ebdc"], ["hill", "구릉 ×2", "#d6c4a0"], ["rough", "험지 ×4", "#a0805c"], ["mountain", "산 ×8", "#544030"],
     ["wall", "막힘", "#1d1b19"], ["ford", "나루", "#fad228"], ["erase", "원래대로", "#ffffff"],
   ];
   let tool = "view", kind = "mountain", brush = 1;
@@ -195,13 +196,26 @@
       else if (f & F.YANGZI && k === 255) rgb = [70, 110, 160];
       else if (k === 255) rgb = [29, 27, 25];
       else {
-        const t = Math.min(1, (k - 10) / 60);
-        rgb = [Math.round(240 - 160 * t), Math.round(235 - 160 * t), Math.round(220 - 150 * t)];
+        rgb = costColor(k);
         if (f & F.MINOR) rgb = [rgb[0] - 50, rgb[1] - 25, rgb[2] + 15];
       }
       d[i * 4] = rgb[0]; d[i * 4 + 1] = rgb[1]; d[i * 4 + 2] = rgb[2]; d[i * 4 + 3] = 255;
     }
     baseCtx.putImageData(img, 0, 0);
+  }
+
+  // Cost to colour on a log scale, so hills (x2-3) show as well as mountains:
+  // x1 cream, x2 tan, x4 brown, x8 and up dark.
+  const RAMP = [[1, [240, 235, 220]], [2, [214, 196, 160]], [4, [160, 128, 92]], [8, [84, 64, 48]], [16, [40, 32, 28]]];
+  function costColor(k) {
+    const x = Math.max(1, k / 10);
+    for (let j = 1; j < RAMP.length; j++) {
+      const [x0, c0] = RAMP[j - 1], [x1, c1] = RAMP[j];
+      if (x <= x1 || j === RAMP.length - 1) {
+        const t = Math.min(1, Math.log(x / x0) / Math.log(x1 / x0));
+        return c0.map((v, q) => Math.round(v + (c1[q] - v) * t));
+      }
+    }
   }
 
   // ---------- view ----------
