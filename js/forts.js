@@ -80,7 +80,7 @@
       hangu: ["함곡관", "pass", "henan", "hongnong", "henan", 34.73, 112.12, true], // 후한의 함곡관은 신안
       tongguan: ["동관", "pass", "hongnong", "jingzhao", "hongnong", 34.6, 110.3, true],
       chencang: ["진창", "fort", "youfufeng", "hanzhong", "youfufeng", 34.35, 107.37, true], // 산관을 함께 지킴
-      yangping: ["양평관", "pass", "hanyang", "hanzhong", "hanzhong", 33.15, 106.1, true], // 기산도가 한중으로 드는 곳
+      yangping: ["양평관", "pass", "hanyang", "hanzhong", "hanzhong", 33.15, 106.55, true], // 면현 옛 성 서쪽: 기산도가 한중으로 들고, 금우도가 가맹관으로 갈라지는 곳
       jiameng: ["가맹관", "pass", "hanzhong", "guanghan", "guanghan", 32.3, 105.8, true],
       jiange: ["검각", "pass", "hanzhong", "guanghan", "guanghan", 32.0, 105.5, false],
       yiling: ["이릉", "fort", "badong", "nanjun", "nanjun", 30.7, 111.3, true], // 삼협이 끝나는 곳

@@ -211,7 +211,11 @@
     for (const [k, e] of [...edges]) {
       if (e.forced) continue;
       const d = Math.min(D[e.ka][e.kb], D[e.kb][e.ka]);
-      const via = placed.find((C, kc) => kc !== e.ka && kc !== e.kb && D[e.ka][kc] + D[kc][e.kb] <= ALPHA * d);
+      // C must lie between them: neither leg longer than the whole way (give
+      // or take 15 km). A place just behind one end (양평관 beside 한중, on the
+      // far side from 신성) does not swallow that end's roads.
+      const between = (kc) => Math.max(D[e.ka][kc], D[kc][e.kb]) <= d + 1.5;
+      const via = placed.find((C, kc) => kc !== e.ka && kc !== e.kb && D[e.ka][kc] + D[kc][e.kb] <= ALPHA * d && between(kc));
       if (WHY === k) log("WHY", k, via ? "via " + via.id : "kept");
       if (via) { dropped.set(k, { via: via.id }); edges.delete(k); }
     }

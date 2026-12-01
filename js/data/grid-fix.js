@@ -28,6 +28,7 @@
     ],
     block: [
       ["henan", "shangdang", "하내를 거침"], // 낙양–상당
+      ["bohai", "liaoxi", "유주(광양)를 거침"], // 발해–요서
       ["shangdang", "zuopingyi", "하동을 거침"], // 상당–빙익
       ["lingling", "zangke", "길이 없음"], // 영릉–장가
       ["taiyuan", "zuopingyi", "하동을 거침"], // 태원–빙익
