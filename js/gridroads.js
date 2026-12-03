@@ -243,4 +243,43 @@
     for (const k of blocked) if (edges.has(k)) { cut.push(edges.get(k)); edges.delete(k); }
     return { placed, edges, cut, dropped, D };
   };
+
+  // A short fingerprint of the grid and the fixes: the game uses it to tell
+  // whether js/data/grid-roads.js was made from the files it has.
+  S.gridStamp = function (G, fix) {
+    let h = 2166136261;
+    const eat = (s) => { for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } };
+    eat(JSON.stringify(fix || {}));
+    eat(String(G.cost || ""));
+    eat(String(G.flags || ""));
+    return (h >>> 0).toString(36);
+  };
+
+  // What the game needs from the roads: the new places, and each road's
+  // length (km), roughness (plain-cell cost per km of road) and line
+  // (latitude and longitude, thinned to the bends).
+  S.gridRoadData = function (g, placed, edges) {
+    const sites = {};
+    for (const n of placed) if (n.extra) sites[n.id] = [n.name, n.kind, n.lat, n.lon];
+    // Douglas-Peucker on cell coordinates.
+    const thin = (pts, tol) => {
+      if (pts.length < 3) return pts;
+      const [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1];
+      const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+      let far = 0, at = 0;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const d = Math.abs((x1 - x0) * (y0 - pts[i][1]) - (x0 - pts[i][0]) * (y1 - y0)) / len;
+        if (d > far) { far = d; at = i; }
+      }
+      if (far <= tol) return [pts[0], pts[pts.length - 1]];
+      return thin(pts.slice(0, at + 1), tol).slice(0, -1).concat(thin(pts.slice(at), tol));
+    };
+    const roads = [];
+    for (const e of edges.values()) {
+      const pts = thin(e.cells.map((i) => [i % g.cols, (i / g.cols) | 0]), 0.75)
+        .flatMap(([c, r]) => g.cellLL(c, r).map((v) => Math.round(v * 100) / 100));
+      roads.push([e.a, e.b, e.km, Math.round((e.cost * g.km / Math.max(1, e.km)) * 100) / 100, pts]);
+    }
+    return { sites, roads };
+  };
 })();

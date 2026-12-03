@@ -195,6 +195,8 @@
   function neighbours(p) {
     return `<h3>길로 이어진 곳</h3><div class="links">${S.links(state, p.id).map((n) => {
       const nc = S.place(state, n);
+      // A 거점 of the terrain grid (js/gridgame.js) is only a point on the road for now.
+      if (S.isSite && S.isSite(n)) return `<button disabled title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
       return `<button data-action="select" data-city="${n}" style="border-left:4px solid ${UI.forceColor(nc.owner)}">${nc.name}${S.isFort(state, n) ? " (" + S.FORT_KINDS[nc.kind] + ")" : ""} ${UI.troopsText(nc, true)}</button>`;
     }).join("")}</div>`;
   }

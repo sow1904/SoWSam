@@ -277,6 +277,12 @@
       if (!(ADJ[a] = ADJ[a] || []).includes(b)) ADJ[a].push(b);
       if (!(ADJ[b] = ADJ[b] || []).includes(a)) ADJ[b].push(a);
     };
+    // With the terrain grid (js/gridgame.js): cities a grid road reaches
+    // through strongholds and 거점 only.
+    if (S.MAP.grid) {
+      for (const [a, list] of Object.entries(S.MAP.grid.neighbors)) for (const b of list) join(a, b);
+      return;
+    }
     for (const [a, b] of S.MAP.roads) for (const x of ends(a)) for (const y of ends(b)) join(x, y);
   };
   S.neighbors = (cid) => ADJ[cid] || [];

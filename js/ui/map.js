@@ -421,7 +421,8 @@
 
     svg = "";
     const drawn = new Set();
-    for (const a of Object.keys(state.cities).concat(Object.keys(state.forts || {}))) {
+    const siteIds = S.siteIds ? S.siteIds() : [];
+    for (const a of Object.keys(state.cities).concat(Object.keys(state.forts || {}), siteIds)) {
       for (const b of S.links(state, a)) {
         const k = S.roadKey(a, b);
         if (drawn.has(k)) continue;
@@ -430,8 +431,16 @@
         const A = S.place(state, a), B = S.place(state, b);
         const hl = sel && (a === sel.id || b === sel.id) ? " hl" : "";
         const sea = S.isSea(a, b) ? " sea-road" : "";
-        svg += `<line class="road${hl}${sea}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+        // A road of the terrain grid follows its line (js/gridgame.js).
+        const line = S.MAP.grid && S.MAP.grid.links[k] ? S.roadLine(state, a, b) : null;
+        svg += line ? `<polyline class="road${hl}${sea}" points="${line.map((p) => p.join(",")).join(" ")}"/>`
+          : `<line class="road${hl}${sea}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
       }
+    }
+    // 거점: small points on the roads, named on hover.
+    for (const id of siteIds) {
+      const n = S.siteNode(id);
+      svg += `<circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"><title>${n.name}</title></circle>`;
     }
     UI.setHTML($("#roadLayer"), svg);
 
