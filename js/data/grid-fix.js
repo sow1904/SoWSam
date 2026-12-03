@@ -73,6 +73,7 @@
       ["hogwan", "호관", 36.6, 113.64, "pass", "상당군 호관현"],
       ["igwolgwan", "이궐관", 34.36, 112.47, "pass", "하남윤 낙양현"],
       ["sangrak", "상락", 33.91, 110.46, "site", "경조윤 상락현"],
+      ["seoanpyeong", "서안평", 40.28, 124.23, "site", "요동군 서안평현. 요동-낙랑을 잇는 요충지."],
     ],
     at: {
       chencang: [105, 106], // 진창
@@ -92,6 +93,9 @@
       ziwu: [121, 107], // 자오곡
     },
     cells: [
+      [236, 31, "plain"], [235, 32, "plain"], [234, 33, "plain"], [233, 34, "plain"], [231, 35, "plain"], [232, 35, "plain"],
+      [230, 36, "plain"], [229, 37, "plain"], [230, 37, "plain"], [228, 38, "plain"], [229, 38, "plain"], [226, 39, "plain"],
+      [227, 39, "plain"], [224, 40, "plain"], [225, 40, "plain"], [223, 41, "plain"], [221, 42, "plain"], [222, 42, "plain"],
       [39, 50, "hill"], [40, 50, "hill"], [41, 50, "hill"], [40, 51, "hill"], [41, 51, "hill"], [42, 51, "hill"],
       [43, 51, "hill"], [40, 52, "hill"], [41, 52, "plain"], [42, 52, "plain"], [43, 52, "hill"], [44, 52, "hill"],
       [41, 53, "plain"], [42, 53, "plain"], [43, 53, "plain"], [44, 53, "hill"], [45, 53, "hill"], [46, 53, "hill"],
@@ -380,7 +384,7 @@
       [83, 121, "rough"], [84, 121, "rough"], [85, 121, "hill"], [86, 121, "hill"], [87, 121, "hill"], [88, 121, "rough"],
       [89, 121, "rough"], [90, 121, "mountain"], [91, 121, "mountain"], [92, 121, "mountain"], [93, 121, "hill"], [94, 121, "hill"],
       [95, 121, "rough"], [96, 121, "mountain"], [97, 121, "mountain"], [98, 121, "mountain"], [99, 121, "mountain"], [100, 121, "mountain"],
-      [101, 121, "mountain"], [102, 121, "mountain"], [103, 121, "mountain"], [104, 121, "hill"], [105, 121, "hill"], [106, 121, "hill"],
+      [101, 121, "mountain"], [102, 121, "trail"], [103, 121, "mountain"], [104, 121, "hill"], [105, 121, "hill"], [106, 121, "hill"],
       [107, 121, "hill"], [108, 121, "hill"], [122, 121, "rough"], [123, 121, "rough"], [124, 121, "rough"], [125, 121, "rough"],
       [126, 121, "rough"], [127, 121, "mountain"], [128, 121, "mountain"], [129, 121, "rough"], [130, 121, "rough"], [131, 121, "mountain"],
       [132, 121, "mountain"], [133, 121, "mountain"], [134, 121, "mountain"], [135, 121, "mountain"], [136, 121, "mountain"], [137, 121, "trail"],
@@ -391,7 +395,7 @@
       [79, 122, "rough"], [80, 122, "rough"], [81, 122, "rough"], [82, 122, "hill"], [83, 122, "hill"], [84, 122, "rough"],
       [85, 122, "hill"], [86, 122, "rough"], [87, 122, "rough"], [88, 122, "rough"], [89, 122, "mountain"], [90, 122, "mountain"],
       [91, 122, "mountain"], [92, 122, "mountain"], [93, 122, "hill"], [94, 122, "rough"], [95, 122, "rough"], [96, 122, "mountain"],
-      [97, 122, "mountain"], [98, 122, "mountain"], [99, 122, "mountain"], [100, 122, "mountain"], [101, 122, "mountain"], [102, 122, "mountain"],
+      [97, 122, "mountain"], [98, 122, "mountain"], [99, 122, "mountain"], [100, 122, "mountain"], [101, 122, "mountain"], [102, 122, "trail"],
       [103, 122, "mountain"], [104, 122, "mountain"], [105, 122, "mountain"], [106, 122, "mountain"], [107, 122, "mountain"], [108, 122, "mountain"],
       [109, 122, "rough"], [110, 122, "rough"], [111, 122, "rough"], [112, 122, "rough"], [113, 122, "rough"], [114, 122, "rough"],
       [115, 122, "rough"], [125, 122, "rough"], [126, 122, "rough"], [127, 122, "rough"], [128, 122, "rough"], [129, 122, "rough"],
@@ -403,7 +407,7 @@
       [79, 123, "mountain"], [80, 123, "mountain"], [81, 123, "mountain"], [82, 123, "rough"], [83, 123, "rough"], [84, 123, "rough"],
       [85, 123, "rough"], [86, 123, "rough"], [87, 123, "mountain"], [88, 123, "mountain"], [89, 123, "mountain"], [90, 123, "mountain"],
       [91, 123, "mountain"], [92, 123, "mountain"], [93, 123, "hill"], [94, 123, "rough"], [95, 123, "mountain"], [96, 123, "mountain"],
-      [97, 123, "mountain"], [98, 123, "mountain"], [99, 123, "mountain"], [100, 123, "mountain"], [101, 123, "mountain"], [102, 123, "mountain"],
+      [97, 123, "mountain"], [98, 123, "mountain"], [99, 123, "mountain"], [100, 123, "mountain"], [101, 123, "mountain"], [102, 123, "trail"],
       [103, 123, "mountain"], [104, 123, "mountain"], [105, 123, "mountain"], [106, 123, "mountain"], [107, 123, "mountain"], [108, 123, "mountain"],
       [109, 123, "mountain"], [110, 123, "mountain"], [111, 123, "mountain"], [112, 123, "mountain"], [113, 123, "rough"], [114, 123, "rough"],
       [115, 123, "rough"], [116, 123, "rough"], [117, 123, "rough"], [129, 123, "trail"], [130, 123, "trail"], [131, 123, "trail"],
@@ -416,7 +420,7 @@
       [79, 124, "mountain"], [80, 124, "mountain"], [81, 124, "mountain"], [82, 124, "mountain"], [83, 124, "mountain"], [84, 124, "mountain"],
       [85, 124, "mountain"], [86, 124, "mountain"], [87, 124, "mountain"], [88, 124, "mountain"], [89, 124, "mountain"], [90, 124, "mountain"],
       [91, 124, "mountain"], [92, 124, "hill"], [93, 124, "hill"], [94, 124, "rough"], [95, 124, "mountain"], [96, 124, "mountain"],
-      [97, 124, "mountain"], [98, 124, "mountain"], [99, 124, "mountain"], [100, 124, "mountain"], [101, 124, "mountain"], [102, 124, "mountain"],
+      [97, 124, "mountain"], [98, 124, "mountain"], [99, 124, "mountain"], [100, 124, "mountain"], [101, 124, "mountain"], [102, 124, "trail"],
       [103, 124, "mountain"], [104, 124, "mountain"], [105, 124, "mountain"], [106, 124, "mountain"], [107, 124, "mountain"], [108, 124, "mountain"],
       [109, 124, "mountain"], [110, 124, "mountain"], [111, 124, "mountain"], [112, 124, "mountain"], [113, 124, "mountain"], [114, 124, "mountain"],
       [115, 124, "mountain"], [116, 124, "rough"], [117, 124, "rough"], [118, 124, "rough"], [119, 124, "rough"], [120, 124, "rough"],
@@ -430,7 +434,7 @@
       [82, 125, "mountain"], [83, 125, "mountain"], [84, 125, "mountain"], [85, 125, "mountain"], [86, 125, "mountain"], [87, 125, "mountain"],
       [88, 125, "mountain"], [89, 125, "mountain"], [90, 125, "mountain"], [91, 125, "mountain"], [92, 125, "hill"], [93, 125, "rough"],
       [94, 125, "mountain"], [95, 125, "mountain"], [96, 125, "mountain"], [97, 125, "mountain"], [98, 125, "mountain"], [99, 125, "mountain"],
-      [100, 125, "mountain"], [101, 125, "mountain"], [102, 125, "mountain"], [103, 125, "mountain"], [104, 125, "mountain"], [105, 125, "mountain"],
+      [100, 125, "mountain"], [101, 125, "mountain"], [102, 125, "rough"], [103, 125, "mountain"], [104, 125, "mountain"], [105, 125, "mountain"],
       [106, 125, "mountain"], [107, 125, "mountain"], [108, 125, "mountain"], [109, 125, "mountain"], [110, 125, "mountain"], [111, 125, "mountain"],
       [112, 125, "mountain"], [113, 125, "mountain"], [114, 125, "mountain"], [115, 125, "mountain"], [116, 125, "mountain"], [117, 125, "mountain"],
       [118, 125, "mountain"], [119, 125, "rough"], [120, 125, "rough"], [121, 125, "rough"], [122, 125, "rough"], [123, 125, "rough"],
@@ -444,7 +448,7 @@
       [80, 126, "mountain"], [81, 126, "mountain"], [82, 126, "mountain"], [83, 126, "mountain"], [84, 126, "mountain"], [85, 126, "mountain"],
       [86, 126, "mountain"], [87, 126, "mountain"], [88, 126, "mountain"], [89, 126, "mountain"], [90, 126, "mountain"], [91, 126, "mountain"],
       [92, 126, "hill"], [93, 126, "mountain"], [94, 126, "mountain"], [95, 126, "mountain"], [96, 126, "mountain"], [97, 126, "mountain"],
-      [98, 126, "mountain"], [99, 126, "mountain"], [100, 126, "mountain"], [101, 126, "mountain"], [102, 126, "mountain"], [103, 126, "mountain"],
+      [98, 126, "mountain"], [99, 126, "mountain"], [100, 126, "mountain"], [101, 126, "mountain"], [102, 126, "rough"], [103, 126, "mountain"],
       [104, 126, "mountain"], [105, 126, "mountain"], [106, 126, "mountain"], [107, 126, "mountain"], [108, 126, "mountain"], [109, 126, "mountain"],
       [110, 126, "mountain"], [111, 126, "mountain"], [112, 126, "mountain"], [113, 126, "mountain"], [114, 126, "mountain"], [115, 126, "mountain"],
       [116, 126, "mountain"], [117, 126, "mountain"], [118, 126, "mountain"], [119, 126, "mountain"], [120, 126, "mountain"], [121, 126, "mountain"],
@@ -458,7 +462,7 @@
       [78, 127, "mountain"], [79, 127, "mountain"], [80, 127, "mountain"], [81, 127, "mountain"], [82, 127, "mountain"], [83, 127, "mountain"],
       [84, 127, "mountain"], [85, 127, "mountain"], [86, 127, "mountain"], [87, 127, "mountain"], [88, 127, "mountain"], [89, 127, "mountain"],
       [90, 127, "mountain"], [91, 127, "mountain"], [92, 127, "rough"], [93, 127, "mountain"], [94, 127, "mountain"], [95, 127, "mountain"],
-      [96, 127, "mountain"], [97, 127, "mountain"], [98, 127, "mountain"], [99, 127, "mountain"], [100, 127, "mountain"], [101, 127, "mountain"],
+      [96, 127, "mountain"], [97, 127, "mountain"], [98, 127, "mountain"], [99, 127, "mountain"], [100, 127, "mountain"], [101, 127, "rough"],
       [102, 127, "mountain"], [103, 127, "mountain"], [104, 127, "mountain"], [105, 127, "mountain"], [106, 127, "mountain"], [107, 127, "mountain"],
       [108, 127, "mountain"], [109, 127, "mountain"], [110, 127, "mountain"], [111, 127, "mountain"], [112, 127, "mountain"], [113, 127, "mountain"],
       [114, 127, "mountain"], [115, 127, "mountain"], [116, 127, "mountain"], [117, 127, "mountain"], [118, 127, "mountain"], [119, 127, "mountain"],
@@ -472,7 +476,7 @@
       [79, 128, "mountain"], [80, 128, "mountain"], [81, 128, "mountain"], [82, 128, "mountain"], [83, 128, "mountain"], [84, 128, "mountain"],
       [85, 128, "mountain"], [86, 128, "mountain"], [87, 128, "mountain"], [88, 128, "mountain"], [89, 128, "hill"], [90, 128, "hill"],
       [91, 128, "hill"], [92, 128, "hill"], [93, 128, "mountain"], [94, 128, "mountain"], [95, 128, "mountain"], [96, 128, "mountain"],
-      [97, 128, "mountain"], [98, 128, "mountain"], [99, 128, "mountain"], [100, 128, "mountain"], [101, 128, "mountain"], [102, 128, "mountain"],
+      [97, 128, "mountain"], [98, 128, "mountain"], [99, 128, "mountain"], [100, 128, "rough"], [101, 128, "mountain"], [102, 128, "mountain"],
       [103, 128, "mountain"], [104, 128, "mountain"], [105, 128, "mountain"], [106, 128, "mountain"], [107, 128, "mountain"], [108, 128, "mountain"],
       [109, 128, "mountain"], [110, 128, "mountain"], [111, 128, "mountain"], [112, 128, "mountain"], [113, 128, "mountain"], [114, 128, "mountain"],
       [115, 128, "mountain"], [116, 128, "mountain"], [117, 128, "mountain"], [118, 128, "mountain"], [119, 128, "mountain"], [120, 128, "mountain"],
@@ -485,7 +489,7 @@
       [81, 129, "mountain"], [82, 129, "mountain"], [83, 129, "mountain"], [84, 129, "mountain"], [85, 129, "mountain"], [86, 129, "mountain"],
       [87, 129, "mountain"], [88, 129, "mountain"], [89, 129, "hill"], [90, 129, "mountain"], [91, 129, "mountain"], [92, 129, "mountain"],
       [93, 129, "mountain"], [94, 129, "mountain"], [95, 129, "mountain"], [96, 129, "mountain"], [97, 129, "mountain"], [98, 129, "mountain"],
-      [99, 129, "mountain"], [100, 129, "mountain"], [101, 129, "mountain"], [102, 129, "mountain"], [103, 129, "mountain"], [104, 129, "mountain"],
+      [99, 129, "rough"], [100, 129, "mountain"], [101, 129, "mountain"], [102, 129, "mountain"], [103, 129, "mountain"], [104, 129, "mountain"],
       [105, 129, "mountain"], [106, 129, "mountain"], [107, 129, "mountain"], [108, 129, "mountain"], [109, 129, "mountain"], [110, 129, "mountain"],
       [111, 129, "mountain"], [112, 129, "mountain"], [113, 129, "mountain"], [114, 129, "mountain"], [115, 129, "mountain"], [116, 129, "mountain"],
       [117, 129, "mountain"], [118, 129, "mountain"], [119, 129, "mountain"], [120, 129, "mountain"], [121, 129, "mountain"], [122, 129, "mountain"],
@@ -498,7 +502,7 @@
       [79, 130, "mountain"], [80, 130, "mountain"], [81, 130, "mountain"], [82, 130, "rough"], [83, 130, "rough"], [84, 130, "rough"],
       [85, 130, "mountain"], [86, 130, "mountain"], [87, 130, "mountain"], [88, 130, "mountain"], [89, 130, "rough"], [90, 130, "mountain"],
       [91, 130, "mountain"], [92, 130, "mountain"], [93, 130, "mountain"], [94, 130, "mountain"], [95, 130, "mountain"], [96, 130, "mountain"],
-      [97, 130, "mountain"], [98, 130, "mountain"], [99, 130, "mountain"], [100, 130, "mountain"], [101, 130, "mountain"], [102, 130, "mountain"],
+      [97, 130, "mountain"], [98, 130, "trail"], [99, 130, "mountain"], [100, 130, "mountain"], [101, 130, "mountain"], [102, 130, "mountain"],
       [103, 130, "mountain"], [104, 130, "mountain"], [105, 130, "mountain"], [106, 130, "mountain"], [107, 130, "mountain"], [108, 130, "mountain"],
       [109, 130, "mountain"], [110, 130, "mountain"], [111, 130, "mountain"], [112, 130, "mountain"], [113, 130, "mountain"], [114, 130, "mountain"],
       [115, 130, "mountain"], [116, 130, "mountain"], [117, 130, "mountain"], [118, 130, "mountain"], [119, 130, "mountain"], [120, 130, "mountain"],
@@ -510,7 +514,7 @@
       [71, 131, "mountain"], [72, 131, "mountain"], [73, 131, "rough"], [76, 131, "rough"], [77, 131, "mountain"], [78, 131, "mountain"],
       [79, 131, "mountain"], [80, 131, "rough"], [81, 131, "rough"], [82, 131, "rough"], [85, 131, "rough"], [86, 131, "rough"],
       [87, 131, "rough"], [88, 131, "hill"], [90, 131, "hill"], [91, 131, "rough"], [92, 131, "rough"], [93, 131, "rough"],
-      [94, 131, "rough"], [95, 131, "mountain"], [96, 131, "mountain"], [97, 131, "mountain"], [98, 131, "mountain"], [99, 131, "mountain"],
+      [94, 131, "rough"], [95, 131, "mountain"], [96, 131, "mountain"], [97, 131, "mountain"], [98, 131, "trail"], [99, 131, "mountain"],
       [100, 131, "mountain"], [101, 131, "mountain"], [102, 131, "mountain"], [103, 131, "mountain"], [104, 131, "mountain"], [105, 131, "mountain"],
       [106, 131, "mountain"], [107, 131, "mountain"], [108, 131, "mountain"], [109, 131, "mountain"], [110, 131, "mountain"], [111, 131, "mountain"],
       [112, 131, "mountain"], [113, 131, "mountain"], [114, 131, "mountain"], [115, 131, "mountain"], [116, 131, "mountain"], [117, 131, "mountain"],
@@ -522,7 +526,7 @@
       [58, 132, "rough"], [59, 132, "rough"], [60, 132, "rough"], [61, 132, "rough"], [68, 132, "rough"], [69, 132, "rough"],
       [70, 132, "mountain"], [71, 132, "mountain"], [72, 132, "mountain"], [73, 132, "rough"], [76, 132, "rough"], [77, 132, "rough"],
       [78, 132, "mountain"], [79, 132, "mountain"], [80, 132, "rough"], [94, 132, "rough"], [95, 132, "rough"], [96, 132, "rough"],
-      [97, 132, "mountain"], [98, 132, "mountain"], [99, 132, "mountain"], [100, 132, "mountain"], [101, 132, "mountain"], [102, 132, "mountain"],
+      [97, 132, "rough"], [98, 132, "trail"], [99, 132, "rough"], [100, 132, "mountain"], [101, 132, "mountain"], [102, 132, "mountain"],
       [103, 132, "mountain"], [104, 132, "mountain"], [105, 132, "mountain"], [106, 132, "mountain"], [107, 132, "mountain"], [108, 132, "mountain"],
       [109, 132, "mountain"], [110, 132, "mountain"], [111, 132, "mountain"], [112, 132, "mountain"], [113, 132, "mountain"], [114, 132, "mountain"],
       [115, 132, "mountain"], [116, 132, "mountain"], [117, 132, "mountain"], [118, 132, "mountain"], [119, 132, "mountain"], [120, 132, "mountain"],
@@ -531,8 +535,8 @@
       [166, 132, "rough"], [167, 132, "rough"], [168, 132, "mountain"], [169, 132, "mountain"], [170, 132, "mountain"], [171, 132, "mountain"],
       [172, 132, "rough"], [173, 132, "rough"], [174, 132, "rough"], [175, 132, "rough"], [184, 132, "mountain"], [49, 133, "rough"],
       [50, 133, "rough"], [51, 133, "rough"], [53, 133, "mountain"], [54, 133, "mountain"], [55, 133, "mountain"], [56, 133, "rough"],
-      [68, 133, "rough"], [69, 133, "rough"], [70, 133, "rough"], [96, 133, "rough"], [97, 133, "rough"], [98, 133, "rough"],
-      [99, 133, "rough"], [100, 133, "rough"], [101, 133, "rough"], [102, 133, "mountain"], [103, 133, "mountain"], [104, 133, "mountain"],
+      [68, 133, "rough"], [69, 133, "rough"], [70, 133, "rough"], [96, 133, "trail"], [97, 133, "trail"], [98, 133, "trail"],
+      [99, 133, "trail"], [100, 133, "rough"], [101, 133, "rough"], [102, 133, "mountain"], [103, 133, "mountain"], [104, 133, "mountain"],
       [105, 133, "mountain"], [106, 133, "mountain"], [107, 133, "mountain"], [108, 133, "mountain"], [109, 133, "mountain"], [110, 133, "mountain"],
       [111, 133, "mountain"], [112, 133, "mountain"], [113, 133, "mountain"], [114, 133, "mountain"], [115, 133, "mountain"], [116, 133, "mountain"],
       [117, 133, "mountain"], [118, 133, "mountain"], [119, 133, "mountain"], [120, 133, "mountain"], [121, 133, "mountain"], [122, 133, "mountain"],
@@ -610,6 +614,7 @@
       ["luogu", "hanzhong"], // 낙곡–한중
       ["noguk", "pengcheng"], // 노국–팽성
       ["dapjung", "eumpyeong"], // 답중–음평
+      ["shangdang", "henei"], // 상당–하내
       ["sangrak", "sangyong"], // 상락–상용
       ["sangrak", "seoseong"], // 상락–서성
       ["yangping", "hanzhong"], // 양평관–한중
@@ -619,10 +624,10 @@
       ["ziwu", "hanzhong"], // 자오곡–한중
       ["jingzhao", "tongguan", "위수 남안, 화음을 지나는 길"], // 장안–동관
       ["jingzhao", "mugwan"], // 장안–무관
-      ["chencang", "jiameng"], // 진창–가맹관
       ["chencang", "yangping"], // 진창–양평관
       ["cangwu", "zangke", "남중 연결"], // 창오–장가
       ["cheongha", "weijun"], // 청하–업
+      ["paseo", "hanzhong"], // 파서–한중
     ],
     block: [
       ["guanghan", "longxi"], // 광한–농서
@@ -641,6 +646,8 @@
       ["eumpyeong", "jiange"], // 음평–검각
       ["igwolgwan", "runan"], // 이궐관–여남
       ["imseong", "taishan"], // 임성–태산
+      ["chencang", "jiameng"], // 진창–가맹관
+      ["chencang", "eumpyeong"], // 진창–음평
       ["changjeong", "nakan"], // 창정–낙안
       ["changjeong", "imseong"], // 창정–임성
       ["changjeong", "jinan"], // 창정–제남
