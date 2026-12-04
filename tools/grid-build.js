@@ -45,6 +45,102 @@ const DEM_FILE = DEM.file, FINE_DEM = DEM.fine;
 HEIGHT_X = +(process.env.HEIGHT_X || (FINE_DEM ? 1.5 : 2));
 const loadDem = DEM.load;
 
+// The painting the grid's water follows (env PAINT): a picture on the game's
+// latitude-longitude frame (assets/map5/terrain_summer.jpg; 4096 is read at
+// 2048). Its water is told by colour: blue clearly over red. Used by the
+// user's wish (2026-12-05) so the grid matches the map the player sees.
+const PAINT = process.env.PAINT;
+const GEO = { lon0: 96, lon1: 129, lat0: 16, lat1: 43.5 }; // the frame of S.geoXY (js/data/map.js)
+function paintWater(file) {
+  const N = 2048;
+  const P = execFileSync("ffmpeg", ["-loglevel", "error", "-i", file, "-vf", `scale=${N}:${N}:flags=area`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 26 });
+  const sx = N / (GEO.lon1 - GEO.lon0), sy = sx / Math.cos((32 * Math.PI) / 180), top = (N - (GEO.lat1 - GEO.lat0) * sy) / 2;
+  const XY = (la, lo) => [(lo - GEO.lon0) * sx, top + (GEO.lat1 - la) * sy];
+  const LL = (x, y) => [GEO.lat1 - (y - top) / sy, GEO.lon0 + x / sx];
+  const water = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) { const r = P[i * 3], g = P[i * 3 + 1], b = P[i * 3 + 2]; water[i] = b > r + 35 && b >= g - 5 && b > 90 ? 1 : 0; }
+  // square min / max filters, separable
+  const filt = (m, rad, max) => {
+    const t = new Uint8Array(N * N), o = new Uint8Array(N * N);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = max ? 0 : 1; for (let d = -rad; d <= rad && v === (max ? 0 : 1); d++) { const xx = Math.min(N - 1, Math.max(0, x + d)); v = m[y * N + xx]; } t[y * N + x] = v; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let v = max ? 0 : 1; for (let d = -rad; d <= rad && v === (max ? 0 : 1); d++) { const yy = Math.min(N - 1, Math.max(0, y + d)); v = t[yy * N + x]; } o[y * N + x] = v; }
+    return o;
+  };
+  // Open the water by 7 px: the rivers (narrower than 15 px, 20 km) go, the
+  // sea and the lakes stay. Each piece left is sea when big, else a lake.
+  const open = filt(filt(water, 7, false), 7, true);
+  const comp = new Int32Array(N * N).fill(-1), area = [];
+  for (let s = 0; s < N * N; s++) {
+    if (!open[s] || comp[s] >= 0) continue;
+    const id = area.length; let n = 0; const q = [s]; comp[s] = id;
+    while (q.length) { const p = q.pop(); n++; const x = p % N, y = (p / N) | 0; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue; const j = yy * N + xx; if (open[j] && comp[j] < 0) { comp[j] = id; q.push(j); } } }
+    area.push(n);
+  }
+  // a piece at the picture's edge is sea, however small (the Gulf of Martaban)
+  for (let k = 0; k < N; k++) for (const p of [k, (N - 1) * N + k, k * N, k * N + N - 1]) if (comp[p] >= 0) area[comp[p]] = Infinity;
+  const seaO = new Uint8Array(N * N), lakeO = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) { const c = comp[i]; if (c < 0) continue; if (area[c] > 40000) seaO[i] = 1; else if (area[c] >= 300) lakeO[i] = 1; }
+  // Back to the painted shore: the water within 8 px of the opened sea or lake.
+  const seaD = filt(seaO, 8, true), lakeD = filt(lakeO, 8, true);
+  const sea = new Uint8Array(N * N), lake = new Uint8Array(N * N), river = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) {
+    if (!water[i]) {
+      // the lesser rivers are painted fainter: a softer blue counts for them
+      const r = P[i * 3], g = P[i * 3 + 1], b = P[i * 3 + 2];
+      if (b > r + 12 && b >= g - 12 && b > 70 && !seaD[i] && !lakeD[i]) river[i] = 1;
+      continue;
+    }
+    if (seaD[i]) sea[i] = 1; else if (lakeD[i]) lake[i] = 1; else river[i] = 1;
+  }
+  const riverAt = (x, y) => { const xx = Math.round(x), yy = Math.round(y); return xx >= 0 && yy >= 0 && xx < N && yy < N && (river[yy * N + xx] || sea[yy * N + xx] || lake[yy * N + xx]); };
+  // A drawn river laid on the painted one: every 3 px along it, look across
+  // (14 px each way, about 20 km) for the nearest painted water and take the
+  // middle of it; where none is found the shift is carried over from either
+  // side; the shifts are smoothed along the river.
+  function snapRiver(ptsLL) {
+    const pts = ptsLL.map(([la, lo]) => XY(la, lo)), dense = [];
+    for (let j = 1; j < pts.length; j++) {
+      const [x1, y1] = pts[j - 1], [x2, y2] = pts[j], n = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 3));
+      for (let s = j === 1 ? 0 : 1; s <= n; s++) dense.push([x1 + ((x2 - x1) * s) / n, y1 + ((y2 - y1) * s) / n]);
+    }
+    if (dense.length < 3) return ptsLL;
+    const shift = dense.map(([x, y], j) => {
+      const a = dense[Math.max(0, j - 2)], b = dense[Math.min(dense.length - 1, j + 2)];
+      const tx = b[0] - a[0], ty = b[1] - a[1], l = Math.hypot(tx, ty) || 1, nx = -ty / l, ny = tx / l;
+      let best = null;
+      for (let s = 0; s <= 14 && best === null; s++) for (const sg of s ? [1, -1] : [1]) {
+        const d = s * sg;
+        if (!riverAt(x + nx * d, y + ny * d)) continue;
+        let lo = d, hi = d;
+        while (hi - lo < 30 && riverAt(x + nx * (lo - 1), y + ny * (lo - 1))) lo--;
+        while (hi - lo < 30 && riverAt(x + nx * (hi + 1), y + ny * (hi + 1))) hi++;
+        if (hi - lo >= 30) continue; // open water, not a river: no shift from it
+        best = [nx * (lo + hi) / 2, ny * (lo + hi) / 2]; break;
+      }
+      return best;
+    });
+    const known = shift.map((v, j) => (v ? j : -1)).filter((j) => j >= 0);
+    if (known.length < dense.length * 0.3) return ptsLL; // hardly painted: leave it as drawn
+    const full = shift.map((v, j) => {
+      if (v) return v;
+      let a = -1, b = -1;
+      for (const k of known) { if (k < j) a = k; else { b = k; break; } }
+      if (a < 0) return shift[b]; if (b < 0) return shift[a];
+      const t = (j - a) / (b - a);
+      return [shift[a][0] * (1 - t) + shift[b][0] * t, shift[a][1] * (1 - t) + shift[b][1] * t];
+    });
+    const W2 = 4, out = [];
+    for (let j = 0; j < dense.length; j += 2) {
+      let ax = 0, ay = 0, n = 0;
+      for (let k = Math.max(0, j - W2); k <= Math.min(dense.length - 1, j + W2); k++) { ax += full[k][0]; ay += full[k][1]; n++; }
+      out.push(LL(dense[j][0] + ax / n, dense[j][1] + ay / n));
+    }
+    const last = dense.length - 1; if ((last & 1) === 1) out.push(LL(dense[last][0] + full[last][0], dense[last][1] + full[last][1]));
+    return out;
+  }
+  return { N, XY, sea, lake, river, snapRiver };
+}
+
 module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, LAKES, S, M, out }) {
   const t0 = Date.now();
   if (!S.FORT_SITES) require("vm").runInThisContext(fs.readFileSync(path.join(__dirname, "..", "js", "forts.js"), "utf8"), { filename: "forts.js" });
@@ -105,7 +201,34 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
     }
     console.log("heights from", path.relative(process.cwd(), DEM_FILE));
   } else console.log("no", DEM_FILE, "- using the drawn heights");
-  for (const [la, lo, rad] of LAKES) {
+  // The painting (env PAINT, see paintWater below): its sea and lakes, in
+  // place of the drawn coast and the round lakes, so the grid's water is the
+  // water the player sees. Far out to sea the drawn coast still decides: the
+  // painting's open sea fades in places and would read as land.
+  const paint = PAINT ? paintWater(PAINT) : null;
+  if (paint) {
+    const frac = (m, c, r) => {
+      const [x, y] = paint.XY(...cellLL(c, r));
+      let n = 0, w = 0;
+      for (let yy = Math.round(y - 3); yy <= Math.round(y + 3); yy++) for (let xx = Math.round(x - 3); xx <= Math.round(x + 3); xx++) {
+        if (xx < 0 || yy < 0 || xx >= paint.N || yy >= paint.N) continue;
+        n++; w += m[yy * paint.N + xx];
+      }
+      return n ? w / n : 0;
+    };
+    const drawn = flags.map((f) => f & F.LAND);
+    const nearDrawnLand = (c, r) => { for (let a = -4; a <= 4; a++) for (let o = -4; o <= 4; o++) { const cc = c + o, rr = r + a; if (cc >= 0 && rr >= 0 && cc < cols && rr < rows && drawn[idx(cc, rr)]) return true; } return false; };
+    let toSea = 0, toLand = 0, lakes = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const i = idx(c, r);
+      // a lake only inland (the faded open sea breaks into pieces that look like lakes)
+      if (drawn[i] && frac(paint.lake, c, r) >= 0.5) { flags[i] = (flags[i] | F.LAKE) & ~F.LAND; lakes++; continue; }
+      const sea = frac(paint.sea, c, r) >= 0.5;
+      if (sea && flags[i] & F.LAND) { flags[i] &= ~F.LAND; toSea++; }
+      else if (!sea && !(flags[i] & F.LAND) && nearDrawnLand(c, r)) { flags[i] |= F.LAND; toLand++; }
+    }
+    console.log(`painting ${path.basename(PAINT)}: ${toSea} cells land -> sea, ${toLand} sea -> land, ${lakes} lake cells`);
+  } else for (const [la, lo, rad] of LAKES) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const [a, b] = cellLL(c, r);
       if (Math.hypot(a - la, (b - lo) * Math.cos((la * Math.PI) / 180)) < rad) { flags[idx(c, r)] |= F.LAKE; flags[idx(c, r)] &= ~F.LAND; }
@@ -125,7 +248,11 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
       fn(c, r);
     }
   }
-  riversLL.forEach(([, pts0], k) => {
+  let moved = 0;
+  riversLL.forEach(([, pts00], k) => {
+    // With a painting, each river is laid on the river painted beside it.
+    const pts0 = paint ? paint.snapRiver(pts00) : pts00;
+    if (pts0 !== pts00) moved++;
     // The two great rivers run on to the sea: a drawn line that stops a few
     // cells short of the coast would let armies walk round its mouth.
     let pts = pts0;
@@ -147,6 +274,7 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
       });
     }
   });
+  if (paint) console.log(`painting: ${moved} of ${riversLL.length} rivers laid on the painted ones`);
   const fords = FORDS.map(([name, la, lo]) => {
     const [c0, r0] = llCell(la, lo);
     let best = null;
