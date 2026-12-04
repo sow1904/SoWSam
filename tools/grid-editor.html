@@ -103,6 +103,13 @@
         <span><i class="sw" style="background:var(--forced)"></i>강제로 이음</span>
         <span><i class="sw" style="background:var(--cut)"></i>끊음</span>
       </div>
+      <div class="row" style="margin-top:8px">수묵 지도 겹치기
+        <select id="artSkin" style="font:inherit">
+          <option value="">끄기</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option>
+        </select>
+        <input type="range" id="artAlpha" min="10" max="100" step="5" value="60" style="width:90px" title="그림 진하기">
+        <span class="hint" style="margin:0" id="artAlphaVal"></span>
+      </div>
 
       <h2>손 길에만 있음 <span class="n" id="nHand"></span></h2>
       <p class="hint">지금 노드 지도에는 있는데 격자에서 안 나온 길. 경유지가 맞으면 그대로 두고, 길이 따로 있어야 하면 [잇기].</p>
@@ -247,6 +254,40 @@
   const toCell = (mx, my) => [(mx - view.x) / view.s, (my - view.y) / view.s];
   const mouse = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
+  // ---------- the 수묵 painting under the roads ----------
+  // The fourth painting (assets/map4, 2048 x 2048) is drawn on plain latitude
+  // and longitude, as the grid: S.geoXY gives where a cell's centre falls on
+  // it. Two far cells fix the scale (geoXY rounds to whole pixels).
+  const ART_KEY = "sowsam-grid-editor-art";
+  const art = { img: null, skin: "", alpha: 0.6 };
+  function artPlace() {
+    const [x0, y0] = S.geoXY(...g.cellLL(0, 0)), [x1, y1] = S.geoXY(...g.cellLL(g.cols - 1, g.rows - 1));
+    const dx = (x1 - x0) / (g.cols - 1), dy = (y1 - y0) / (g.rows - 1); // painting pixels per cell
+    return { u0: 0.5 - x0 / dx, v0: 0.5 - y0 / dy, w: 2048 / dx, h: 2048 / dy };
+  }
+  function setArt(skin, alpha) {
+    art.alpha = alpha;
+    $("artAlphaVal").textContent = Math.round(alpha * 100) + "%";
+    if (skin !== art.skin) {
+      art.skin = skin;
+      art.img = null;
+      if (skin) { const im = new Image(); im.onload = () => { if (art.skin === skin) draw(); }; im.src = `../assets/map4/terrain_${skin}.jpg`; art.img = im; }
+    }
+    try { localStorage.setItem(ART_KEY, JSON.stringify({ skin, alpha })); } catch (e) { /* private window: not kept */ }
+    draw();
+  }
+  {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(ART_KEY) || "null"); } catch (e) { saved = null; }
+    if (saved) { $("artSkin").value = saved.skin || ""; $("artAlpha").value = Math.round((saved.alpha || 0.6) * 100); }
+    const apply = () => setArt($("artSkin").value, +$("artAlpha").value / 100);
+    $("artSkin").addEventListener("change", apply);
+    $("artAlpha").addEventListener("input", apply);
+    art.alpha = +$("artAlpha").value / 100;
+    $("artAlphaVal").textContent = $("artAlpha").value + "%";
+    if ($("artSkin").value) queueMicrotask(apply);
+  }
+
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   function draw() {
     if (!g) return;
@@ -256,6 +297,15 @@
     ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(base, 0, 0);
+    // the 수묵 painting (assets/map4) over the cells, when chosen
+    if (art.img && art.img.complete && art.img.naturalWidth) {
+      const a = artPlace();
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = art.alpha;
+      ctx.drawImage(art.img, a.u0, a.v0, a.w, a.h);
+      ctx.globalAlpha = 1;
+      ctx.imageSmoothingEnabled = false;
+    }
     const px = 1 / view.s; // one screen pixel in cell units
     // painted cells
     ctx.lineWidth = 1.5 * px; ctx.strokeStyle = "#e07b00";
