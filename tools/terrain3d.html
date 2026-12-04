@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D 지형 시험</title>
 <!-- A test of the map in 3D: the fourth painting (assets/map4) laid over the
-     real heights (NOAA ETOPO5, tools/terrain3d-data.js -> terrain3d/heights.bin).
+     real heights (NOAA ETOPO 2022, tools/terrain3d-data.js -> terrain3d/heights.bin).
      Nothing here is part of the game yet. Open through the preview server:
      /tools/terrain3d.html -->
 <style>
@@ -57,7 +57,7 @@
   <div class="row"><input type="checkbox" id="names" checked><label for="names">성 이름</label></div>
   <div class="row"><input type="checkbox" id="water" checked><label for="water">바다 수면</label></div>
   <p class="hint">끌기 · WASD · 방향키: 옮기기<br>휠 · +/−: 확대 (가까이 갈수록 남쪽에서 북쪽을 비스듬히 봅니다)<br>
-    북쪽은 늘 위입니다. 높이는 NOAA ETOPO5 실제 고도(약 9km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 40배로 키웠습니다.</p>
+    북쪽은 늘 위입니다. 높이는 NOAA ETOPO 2022 실제 고도(약 3km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 40배로 키웠습니다.</p>
 </div>
 <div id="status">불러오는 중… (three.js를 인터넷에서 받는 중)</div>
 <script>
@@ -80,7 +80,7 @@ const step = (what) => { steps.push(`${what} ${Math.round(performance.now() - T0
 window.addEventListener("error", (e) => { $("status").textContent = "오류: " + e.message; });
 window.addEventListener("unhandledrejection", (e) => { $("status").textContent = "오류: " + (e.reason && e.reason.message || e.reason); });
 step("three.js");
-const N = 512, PIC = 2048; // heights grid, painting size (tools/terrain3d-data.js)
+const PIC = 2048; // painting size; the heights grid (N x N) comes from the file (tools/terrain3d-data.js)
 const M_PER_UNIT = 1520; // a picture pixel is about 1.52 km (33° of longitude over 2048 at 32°N)
 
 // ---------- scene ----------
@@ -111,7 +111,7 @@ const res = await fetch("terrain3d/heights.bin");
 if (!res.ok) throw new Error("terrain3d/heights.bin을 받지 못했습니다 (" + res.status + "). node tools/terrain3d-data.js 로 만드세요.");
 const buf = await res.arrayBuffer();
 step("높이");
-const H = new Int16Array(buf);
+const H = new Int16Array(buf), N = Math.round(Math.sqrt(H.length));
 const landH = (i) => Math.max(0, H[i]); // the sea stays flat, as painted
 function heightAtPx(px, py) { // bilinear, metres
   const x = Math.min(N - 1.001, Math.max(0, (px * N) / PIC - 0.5)), y = Math.min(N - 1.001, Math.max(0, (py * N) / PIC - 0.5));
