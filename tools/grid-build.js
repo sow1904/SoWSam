@@ -12,9 +12,12 @@ const CELL_KM = 10;
 // Rise over the ground within 30 km at which a cell costs five plain cells
 // (tunable: env RISE). 태항 and 진령 stand about 600-900 m over their valleys.
 const RISE_M = +(process.env.RISE || 900);
-// Stretch the ETOPO5 relief (env HEIGHT_X, 1 = as measured): its 9 km cells
-// smooth ridges down and valleys up, so mountains come out too gentle.
-const HEIGHT_X = +(process.env.HEIGHT_X || 2); // the user chose x2 (2026-12-02)
+// Stretch the relief (env HEIGHT_X, 1 = as measured). ETOPO5's 9 km cells
+// smooth ridges down and valleys up, so mountains came out too gentle: the
+// user chose x2 for it (2026-12-02). With ETOPO 2022 the user chose x1.5
+// (2026-12-04), which keeps the mean cost of a land cell as it was.
+// (Set below, once the height file is known.)
+let HEIGHT_X;
 // Fords: where an army may cross the 황하 without boats of its own (a
 // crossing the grid lets through). Places are approximate (확인 필요); they
 // are snapped to the nearest 황하 cell.
@@ -38,9 +41,42 @@ const YANGZI_GORGE_LON = 111.3; // above 이릉 the 장강 is crossed like a les
 // Real heights: NOAA ETOPO5 (public domain, 5 arc-minutes, 4320x2160 big-endian
 // int16 metres from 90°N, 0°E). Kept in resources/ (not committed). Only the
 // heights come from it: coast, lakes and rivers stay our own drawn Han-era ones.
-const DEM_FILE = process.env.DEM || path.join(__dirname, "..", "resources", "dem", "ETOPO5.DAT");
+// Or (preferred, when on disk) NOAA ETOPO 2022 at 60 arc-seconds (about
+// 1.8 km), the game's box cut out as ESRI ASCII (the URL is in
+// tools/terrain3d-data.js): ETOPO5 has false ridges in China, such as a
+// 600-900 m stripe on the plain north of 낙양.
+const DEM_DIR = path.join(__dirname, "..", "resources", "dem");
+const DEM_FILE = process.env.DEM || [path.join(DEM_DIR, "etopo2022_60s.asc"), path.join(DEM_DIR, "ETOPO5.DAT")].find((f) => fs.existsSync(f)) || path.join(DEM_DIR, "ETOPO5.DAT");
+function loadAsc(file) { // ESRI ASCII grid, rows from the north, cell centres
+  const text = fs.readFileSync(file, "latin1"), head = {};
+  let at = 0;
+  for (let k = 0; k < 6; k++) {
+    const end = text.indexOf("\n", at);
+    const [key, val] = text.slice(at, end).trim().split(/\s+/);
+    head[key.toLowerCase()] = +val;
+    at = end + 1;
+  }
+  const W = head.ncols, R = head.nrows, cell = head.cellsize, lonW = head.xllcenter, latN = head.yllcenter + (R - 1) * cell;
+  const z = new Float32Array(W * R);
+  for (let k = 0, i = at; k < z.length; k++) {
+    while (text.charCodeAt(i) <= 32) i++;
+    let j = i;
+    while (j < text.length && text.charCodeAt(j) > 32) j++;
+    z[k] = +text.slice(i, j);
+    i = j;
+  }
+  const raw = (r, c) => z[Math.min(R - 1, Math.max(0, r)) * W + Math.min(W - 1, Math.max(0, c))];
+  return (la, lo) => { // bilinear, metres
+    const y = (latN - la) / cell, x = (lo - lonW) / cell;
+    const r = Math.floor(y), c = Math.floor(x), fy = y - r, fx = x - c;
+    return (raw(r, c) * (1 - fx) + raw(r, c + 1) * fx) * (1 - fy) + (raw(r + 1, c) * (1 - fx) + raw(r + 1, c + 1) * fx) * fy;
+  };
+}
+const FINE_DEM = /\.asc$/i.test(DEM_FILE);
+HEIGHT_X = +(process.env.HEIGHT_X || (FINE_DEM ? 1.5 : 2));
 function loadDem() {
   if (!fs.existsSync(DEM_FILE)) return null;
+  if (/\.asc$/i.test(DEM_FILE)) return loadAsc(DEM_FILE);
   const b = fs.readFileSync(DEM_FILE);
   const raw = (r, c) => b.readInt16BE((Math.min(2159, Math.max(0, r)) * 4320 + ((c % 4320) + 4320) % 4320) * 2);
   return (la, lo) => { // bilinear, metres
@@ -87,10 +123,12 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
   if (dem) {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const [la, lo] = cellLL(c, r);
-      // nine samples across the cell, so a ridge between samples is not missed
+      // samples across the cell, so a ridge between samples is not missed:
+      // 3 x 3 for ETOPO5 (9 km cells), 5 x 5 for the finer ETOPO 2022
+      const k = FINE_DEM ? 2 : 1, step = FINE_DEM ? 0.018 : 0.03;
       let s = 0;
-      for (let a = -1; a <= 1; a++) for (let o = -1; o <= 1; o++) s += dem(la + a * 0.03, lo + o * 0.03);
-      elev[idx(c, r)] = s / 9;
+      for (let a = -k; a <= k; a++) for (let o = -k; o <= k; o++) s += dem(la + a * step, lo + o * step);
+      elev[idx(c, r)] = s / ((2 * k + 1) * (2 * k + 1));
     }
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = idx(c, r);
