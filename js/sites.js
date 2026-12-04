@@ -26,6 +26,8 @@
 //    raid the road its food comes by (the merged design: sorties go for the
 //    supply line).
 //  - 퇴로: an army that fails falls back past them and loses more men.
+// The computer pitches camps of its own on the open roads into its land
+// (S.campAI).
 // Each grows with the place's garrison against the army and falls off with
 // its distance from the road. The computer weighs them before it marches
 // (S.bypassRisk, js/war.js judgeWay), so it may still go round a weak place.
@@ -250,7 +252,8 @@
       // Ending on a 거점 with no camp: a convoy pitches one; an army whose
       // target is gone holds the spot (the marches then arrive as at a stronghold).
       if (m.arrive <= now && S.isSite(m.target) && !state.forts[m.target] && ["move", "army", "relief"].includes(m.kind) && (m.troops > 0 || m.officers.length)) {
-        S.makeCamp(state, m.target, m.force);
+        const f = S.makeCamp(state, m.target, m.force);
+        if (f && m.holdCamp) f.hold = m.force; // the computer means to keep it (S.campAI)
         if (m.kind !== "move") m.kind = "move";
       }
     }
@@ -274,7 +277,7 @@
       if (f.resume && f.resume.force !== f.owner) f.resume = null; // taken: the march it held is over
       if (f.resume) { marchOn(state, f, staff); continue; }
       const aiCamp = f.owner !== state.playerForce || S.spectating(state);
-      if (aiCamp && S.today(state) - (f.since || 0) >= 1) goHome(state, f, staff);
+      if (aiCamp && f.hold !== f.owner && S.today(state) - (f.since || 0) >= 1) goHome(state, f, staff);
     }
   }
   function marchOn(state, f, staff) {
@@ -310,7 +313,110 @@
     dropCamp(state, f);
   }
 
+  // ---------- the computer's camps ----------
+  // A computer force at war camps on the open roads into its land: where a
+  // foe's army could march from one of its cities, past empty 거점, to the
+  // seat of a corps or round the border cities to one behind them, the first
+  // 거점 of that road inside its own land (the country of one of its cities)
+  // gets a camp. Each such road counts by the city it leads to (a seat
+  // thrice), the men of the foe's city it starts from, and how short it is.
+  // A camp no longer on such a road goes home.
+  //   max: held camps per force; chance: % a month of pitching one; score:
+  //   the least a road must count; men: [least, most] sent; share: of what
+  //   the seat can spare; months: of food they carry; stay: days a camp
+  //   stays at least (it goes after two months in a row off such a road).
+  // why: the user asked that the computer pitch camps by itself (2026-12-04);
+  // 관도 is the model: 조조 held the road to 허도 there against 원소.
+  S.CAMP_AI = { max: 2, chance: 50, score: 1, men: [3000, 10000], share: 0.2, months: 3, stay: 90 };
+  // The roads by which foe's armies could reach fid's cities: [{city, src,
+  // km, path}]. fid's own camps are looked through: the roads they hold are
+  // what they are there for.
+  function approaches(state, fid, foe) {
+    const ownCamp = (id) => state.forts[id] && state.forts[id].kind === "camp" && state.forts[id].owner === fid;
+    const dist = {}, prev = {}, src = {}, done = new Set(), q = S.minHeap(), out = [];
+    for (const c of S.citiesOf(state, foe)) if (c.troops > 0) { dist[c.id] = 0; src[c.id] = c.id; q.push(0, c.id); }
+    while (q.size) {
+      const [d, cur] = q.pop();
+      if (done.has(cur) || d > dist[cur]) continue;
+      done.add(cur);
+      if (d > 0 && !ownCamp(cur) && !S.passable(state, cur, foe)) {
+        if (state.cities[cur] && state.cities[cur].owner === fid) out.push(cur);
+        continue;
+      }
+      for (const n of S.links(state, cur)) {
+        if (done.has(n) || S.isPortLink(cur, n)) continue; // over the water: the fleets' rules
+        const nd = d + S.legKm(state, cur, n);
+        if (!(n in dist) || nd < dist[n]) { dist[n] = nd; prev[n] = cur; src[n] = src[cur]; q.push(nd, n); }
+      }
+    }
+    return out.map((c) => {
+      const path = [c];
+      while (prev[path[0]] !== undefined) path.unshift(prev[path[0]]);
+      return { city: c, src: src[c], km: dist[c], path };
+    });
+  }
+  // The 거점 worth a camp of fid, by how much the roads through them count.
+  S.campNeeds = function (state, fid) {
+    const need = new Map();
+    const foes = Object.values(state.forces).filter((f) => f.alive && f.id !== fid && hostile(state, fid, f.id) &&
+      (S.atWarWith(state, fid, f.id) || S.atWarWith(state, f.id, fid))).map((f) => f.id);
+    const seats = new Set(S.corpsList(state, fid).map((k) => k.seat));
+    for (const foe of foes) {
+      for (const a of approaches(state, fid, foe)) {
+        const seat = seats.has(a.city);
+        if (!seat && S.neighbors(a.src).includes(a.city)) continue; // a border city on its own front: its walls answer
+        const at = a.path.find((id, i) => i > 0 && S.isSite(id) && (!state.forts[id] || state.forts[id].owner === fid) && state.cities[S.countryOf(id)] && state.cities[S.countryOf(id)].owner === fid);
+        if (!at) continue;
+        const w = (seat ? 3 : 1) * Math.min(3, state.cities[a.src].troops / 10000 + 0.5) / (1 + a.km / 500);
+        need.set(at, (need.get(at) || 0) + w);
+      }
+    }
+    return need;
+  };
+  S.campAI = function (state, fid) {
+    if (!gridOn() || S.inTruce(state)) return;
+    const need = S.campNeeds(state, fid);
+    const C = S.CAMP_AI;
+    // Camps no longer on an open road go home (the day's round sends them).
+    const held = S.campsOf(state, fid).filter((f) => f.hold === fid);
+    for (const f of held) {
+      if (S.besieged(state, f.id) || (need.get(f.id) || 0) >= C.score / 2) { f.idle = 0; continue; }
+      f.idle = (f.idle || 0) + 1;
+      if (f.idle >= 2 && S.today(state) - (f.since || 0) >= C.stay) f.hold = null;
+    }
+    if (held.filter((f) => f.hold === fid).length >= C.max || !S.chance(state, C.chance)) return;
+    const going = (state.marches || []).some((m) => m.force === fid && m.holdCamp);
+    if (going) return;
+    const best = [...need.entries()].filter(([id, v]) => v >= C.score && !state.forts[id]).sort((a, b) => b[1] - a[1])[0];
+    if (!best) return;
+    const [site] = best;
+    // From the seat of the corps whose land it is.
+    const home = state.cities[S.countryOf(site)];
+    const seatId = S.corpsSeat(state, fid, S.cityCorps(state, home));
+    const seat = state.cities[seatId];
+    if (!seat || S.besieged(state, seatId)) return;
+    const r = S.route(state, seatId, site, "cargo");
+    if (!r || r.days > S.CAMP.reach) return;
+    const E = S.WAR.expedition;
+    const spare = S.marchable(seat) - Math.max(E.guardMin, Math.round(seat.troops * E.guard));
+    const men = Math.min(C.men[1], Math.round(spare * C.share));
+    if (men < C.men[0]) return;
+    const o = S.idle(state, seatId).filter((x) => !S.isRuler(state, x) && !S.corpsOfHead(state, x)).sort((a, b) => b.cmd + b.war - (a.cmd + a.war))[0];
+    if (!o) return;
+    const food = Math.min(Math.max(0, seat.food - S.keepFood(state, seat)), S.foodUse(men) * C.months);
+    const res = S.move(state, seatId, site, [o.id], men, 0, food);
+    if (!res.ok) return;
+    res.march.holdCamp = true;
+    if (S.WARLOG) S.addLog(state, `[camp] ${S.forceName(state, fid)} → ${S.siteNode(site).name} ${men}`, "info");
+  };
+
   // ---------- hooks into the day ----------
+  const runAI = S.runAI;
+  S.runAI = function (state, fid) {
+    const out = runAI.apply(this, arguments);
+    if (state.forces[fid] && state.forces[fid].alive && (fid !== state.playerForce || S.spectating(state))) S.campAI(state, fid);
+    return out;
+  };
   const launch = S.launch;
   S.launch = function () {
     const m = launch.apply(this, arguments);

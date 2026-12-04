@@ -1,17 +1,9 @@
 // A balance report from all-computer games.
-// usage: node tools/balance.js [games=8] [years=40]
+// usage: node tools/balance.js [games=8] [years=40]   (SCENARIO=200 or 219 for the others)
 // Prints who wins, how fast the land is united, and averages every five
 // years: forces alive, the largest force's share of cities, troops, stores,
 // order, weariness, and what the armies are made of.
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-
-const root = path.join(__dirname, "..", "js");
-for (const f of ["data/map.js", "data/people.js", "data/abilities.js", "data/traits.js", "data/skills.js", "data/roster.js", "data/homes.js", "data/ambition.js", "data/scenario191.js", "data/scenario200.js", "data/scenario219.js", "engine.js", "resources.js", "march.js", "units.js", "tech.js", "capital.js", "forts.js", "data/grid.js", "data/grid-fix.js", "gridroads.js", "data/grid-roads.js", "gridgame.js", "battle.js", "court.js", "houses.js", "diplomacy.js", "data/ties.js", "bonds.js", "gentry.js", "factions.js", "succession.js", "rebellion.js", "strife.js", "hanplot.js", "ai.js", "war.js", "sites.js"]) {
-  vm.runInThisContext(fs.readFileSync(path.join(root, f), "utf8"), { filename: f });
-}
-const S = globalThis.SAM;
+const S = require("./game.js")(); // the scripts of index.html, in its order
 const games = +(process.argv[2] || 8);
 const years = +(process.argv[3] || 40);
 
@@ -23,7 +15,8 @@ const firstOut = {}; // force -> list of the years it fell
 let battles = 0, sieges = 0, siegeWins = 0, fields = 0;
 
 for (let g = 0; g < games; g++) {
-  const state = S.newGame(S.SCENARIO_191, null, 2000 + g, {});
+  const state = S.newGame(S.scenarioOf(process.env.SCENARIO || "191"), null, 2000 + g, {});
+  const year0 = state.year;
   const alive0 = new Set(Object.keys(state.forces));
   const name0 = Object.fromEntries(Object.values(state.forces).map((f) => [f.id, f.name]));
   for (let m = 0; m < years * 12 && !state.over; m++) {
@@ -35,7 +28,7 @@ for (let g = 0; g < games; g++) {
     for (const fid of [...alive0]) {
       if (!state.forces[fid].alive) { alive0.delete(fid); (firstOut[name0[fid]] = firstOut[name0[fid]] || []).push(state.year); }
     }
-    if (state.month === 1 && (state.year - 191) % 5 === 0) {
+    if (state.month === 1 && (state.year - year0) % 5 === 0) {
       const cs = S.cityList(state);
       const owned = cs.filter((c) => c.owner);
       const forces = Object.values(state.forces).filter((f) => f.alive);
