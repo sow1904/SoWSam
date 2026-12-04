@@ -709,7 +709,7 @@
       const r = S.trade(state, UI.selected, p.good, num("trAmount"), p.sell);
       if (UI.result(r)) commands.trade();
     },
-    mapArt: () => { UI.setMapArt({ 4: 5, 5: 2, 2: 4 }[S.MAP_ART] || 4); UI.showSystem(); }, // 수묵 채색 → 고전 게임(입체) → 고전 게임(픽셀)
+    mapArt: () => { UI.setMapArt(S.MAP_ART === 5 ? 4 : 5); UI.showSystem(); }, // 수묵 채색 ↔ 고전 게임
     orderShips: () => UI.result(S.orderShips(state, UI.selected, $("#shipKind").value, num("shipN"))),
     stopShips: () => UI.result(S.orderShips(state, UI.selected, null, 0)),
     navyGoal: () => UI.result(S.setNavyGoal(state, UI.selected, num("navyGoal"))),

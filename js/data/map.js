@@ -197,13 +197,11 @@
     const f = 1 + (sp.k - 1) * (1 - d / sp.r);
     return [Math.round(sp.x + (x - sp.x) * f), Math.round(sp.y + (y - sp.y) * f)];
   };
-  // Where a city or stronghold is drawn: set by hand, or projected; then,
-  // with the second painting (S.MAP_ART 2), carried over onto it.
-  // Each painting keeps its own places, set by hand in tools/map-editor.html
-  // (?art=2, ?art=4); a place not set there is carried over (2안) or put at
-  // its true latitude and longitude (4안).
+  // Where a city or stronghold is drawn. On 4안 and 5안 (the same land): at
+  // its true latitude and longitude, unless moved by hand in
+  // tools/map-editor.html (ART4.pos); on the first painting, set by hand or
+  // projected.
   S.placeXY = (id, lat, lon) => S.MAP_ART === 4 || S.MAP_ART === 5 ? (ART4.pos[id] || S.geoXY(lat, lon))
-    : S.MAP_ART === 2 ? (ART2.pos[id] || S.artXY((S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon)))
     : (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
   // The fourth painting (map4) was drawn over the plain latitude-longitude
   // sketch of tools/mapgen.js --geo: places are where they truly are.
@@ -241,96 +239,18 @@
     mini: "assets/map5/mini.jpg",
   };
   // The paintings, for the map editor: n -> { image, pos }.
-  S.artInfo = (n) => (n === 4 ? { image: ART4.seasons[1], pos: ART4.pos } : n === 5 ? { image: ART5.seasons[1], pos: ART4.pos }
-    : n === 2 ? { image: ART2.seasons[1], pos: ART2.pos } : null);
+  S.artInfo = (n) => (n === 4 ? { image: ART4.seasons[1], pos: ART4.pos } : n === 5 ? { image: ART5.seasons[1], pos: ART4.pos } : null);
 
-  // ---------- the second painting (map2) ----------
-  // The user is choosing between two paintings of the map. Places are set on
-  // the first; the second is the same land drawn a little differently (in a
-  // frame, the north pressed down), so a place on the first is carried over
-  // by the landmarks found on both: each moves as the landmarks near it
-  // moved (weighted by 1/d^2).
-  S.MAP_ART = 1;
-  const ART2 = {
-    seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map2/terrain_${s}.jpg`),
-    mini: "assets/map2/mini.jpg",
-    // Where every place is drawn on it: carried over from the first painting
-    // by the landmarks below, then set by hand (tools/map-editor.html?art=2).
-    pos: {
-      henan: [1101, 687], henei: [1159, 646], hedong: [1007, 643], hongnong: [1017, 701], yingchuan: [1167, 779],
-      runan: [1287, 844], peiguo: [1435, 747], qiao: [1352, 753], chenliu: [1263, 706], dongjun: [1352, 619],
-      shanyang: [1394, 679], taishan: [1467, 572], weijun: [1233, 557], julu: [1244, 476], changshan: [1202, 420],
-      hejian: [1325, 417], bohai: [1409, 416], pingyuan: [1385, 475], zhuo: [1318, 342], guangyang: [1377, 304],
-      daijun: [1228, 255], liaoxi: [1569, 250], liaodong: [1717, 190], xuantu: [1739, 125], lelang: [1933, 305],
-      daifang: [1939, 363], shangdang: [1144, 562], taiyuan: [1107, 464], yanmen: [1102, 338], xihe: [987, 503],
-      xiapi: [1524, 732], pengcheng: [1488, 672], guangling: [1635, 771], donghai: [1580, 661], qiguo: [1514, 488],
-      beihai: [1584, 522], jinan: [1458, 516], donglai: [1686, 455], jingzhao: [880, 734], zuopingyi: [934, 675],
-      youfufeng: [794, 696], hanyang: [676, 673], longxi: [589, 683], wuwei: [509, 503], jincheng: [521, 612],
-      jiuquan: [160, 318], zhangye: [316, 384], shujun: [549, 1014], hanzhong: [802, 822], bajun: [756, 1068],
-      guanghan: [619, 940], badong: [928, 964], zangke: [731, 1360], yuexi: [406, 1290], yizhoujun: [462, 1481],
-      yongchang: [166, 1454], nanyang: [1103, 823], xinye: [1163, 890], xiangyang: [1157, 946], xincheng: [982, 886],
-      jiangxia: [1292, 941], nanjun: [1196, 1040], wuling: [1132, 1147], lingling: [1125, 1343],
-      changsha: [1257, 1209], guiyang: [1221, 1373], wuchang: [1327, 1031], jiujiang: [1461, 838],
-      lujiang: [1472, 977], wujun: [1743, 916], kuaiji: [1774, 1028], danyang: [1636, 895], yuzhang: [1416, 1137],
-      nanhai: [1349, 1599], cangwu: [1119, 1575], jiaozhi: [732, 1784], rinan: [737, 1949], hulao: [1148, 691],
-      hangu: [1055, 694], tongguan: [967, 710], chencang: [778, 733], yangping: [722, 815], jiameng: [753, 871],
-      jiange: [704, 895], yiling: [1104, 1005], yijing: [1321, 374], hefei: [1471, 894], wuzhang: [812, 744],
-      luogu: [839, 755], ziwu: [879, 760], wulin: [1244, 1060], chanling: [1185, 1113], baqiu: [1218, 1142],
-      shiyang: [1315, 988], chaisang: [1438, 1071], chibi: [1287, 1048], wankou: [1476, 1021], ruxu: [1564, 926],
-      niuzhu: [1588, 891], guabu: [1622, 851], louxian: [1772, 886], shangyu: [1827, 1006], changyang: [1657, 426],
-      tajin: [1664, 342], liekou: [1896, 370],
-    },
-    // [x, y on the first, x, y on the second]
-    pairs: [
-      [1090, 180, 1000, 285], // 하투의 북동쪽 굽이
-      [860, 140, 745, 235], // 하투의 북서쪽 굽이
-      [578, 500, 500, 600], // 금성 부근의 황하
-      [1022, 628, 975, 695], // 동관
-      [1150, 612, 1100, 685], // 호로관 북쪽의 황하
-      [1290, 598, 1290, 615], // 복양 부근의 황하
-      [1406, 500, 1400, 525], // 제남 북쪽의 황하
-      [1528, 388, 1544, 440], // 황하 하구
-      [1418, 215, 1440, 355], // 발해 서쪽 해안
-      [1805, 410, 1784, 460], // 산동반도 끝
-      [1804, 126, 1760, 190], // 요동
-      [1993, 272, 1945, 330], // 낙랑
-      [1975, 342, 1915, 405], // 대방
-      [1555, 760, 1554, 770], // 홍택호
-      [1840, 895, 1830, 895], // 장강 하구
-      [1690, 930, 1714, 930], // 태호
-      [1300, 1010, 1300, 1000], // 한수가 장강에 드는 곳
-      [1190, 1150, 1200, 1120], // 동정호
-      [1450, 1130, 1460, 1100], // 파양호
-      [740, 1090, 745, 1085], // 강주
-      [580, 980, 585, 985], // 성도 평원
-      [1385, 1585, 1300, 1620], // 주강 하구
-      [1080, 1790, 1054, 1764], // 뇌주반도 끝
-      [1060, 1890, 1070, 1880], // 해남도
-      [1860, 1580, 1864, 1524], // 대만
-      [660, 1800, 730, 1800], // 홍하 삼각주
-      [0, 0, 62, 62], [2048, 0, 1986, 62], [0, 2048, 62, 1986], [2048, 2048, 1986, 1986], // the frame
-    ],
-  };
-  S.artXY = function ([x, y]) {
-    if (S.MAP_ART !== 2) return [x, y];
-    let wx = 0, wy = 0, w = 0;
-    for (const [ox, oy, nx, ny] of ART2.pairs) {
-      const d2 = (x - ox) ** 2 + (y - oy) ** 2;
-      if (d2 < 1) return [nx, ny];
-      const k = 1 / d2;
-      wx += k * (nx - ox); wy += k * (ny - oy); w += k;
-    }
-    return [Math.round(x + wx / w), Math.round(y + wy / w)];
-  };
-  // Show the map in painting n (1, 2, 4 or 5): the pictures and every place.
+  S.MAP_ART = 1; // the painting shown (S.setMapArt)
+
+  // Show the map in painting n (1, 4 or 5): the pictures and every place.
   // hi: the same seasons at twice the size, for a close zoom (or null).
   S.setMapArt = function (n, state) {
     const t = (S.MAP || (S.MAPS && S.MAPS.main) || {}).terrain;
     if (!t) return;
     if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini, hi: null };
-    S.MAP_ART = n === 2 || n === 4 || n === 5 ? n : 1;
-    Object.assign(t, S.MAP_ART === 2 ? { image: ART2.seasons[1], seasons: ART2.seasons, mini: ART2.mini, hi: null }
-      : S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: null }
+    S.MAP_ART = n === 4 || n === 5 ? n : 1;
+    Object.assign(t, S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: null }
       : S.MAP_ART === 5 ? { image: ART5.seasons[1], seasons: ART5.seasons, mini: ART5.mini, hi: ART5.hi } : t.art1);
     if (!state) return;
     for (const c of Object.values(state.cities)) { const m = S.MAP.cities[c.id]; [c.x, c.y] = S.placeXY(c.id, m[3], m[4]); }

@@ -63,7 +63,7 @@
         · 빈 곳을 끌면 지도가 움직이고, 휠로 확대·축소합니다.<br>
         · 선택한 곳은 방향키로 1px씩(Shift를 누르면 10px씩) 옮깁니다.<br>
         · Ctrl+Z로 되돌리고, Esc로 선택을 풉니다.<br>
-        · 바꾼 위치는 이 브라우저에 자동으로 저장됩니다. 다 끝나면 「파일로 저장」을 눌러 받은 sowsam-positions-art4.json(2안은 art2)을 tools 폴더에 넣고 알려 주세요. 4안과 2안은 위치를 따로 가집니다(위쪽 링크로 바꿉니다). 「복사」로 내용을 붙여 넣어 주셔도 됩니다.<br>
+        · 바꾼 위치는 이 브라우저에 자동으로 저장됩니다. 다 끝나면 「파일로 저장」을 눌러 받은 sowsam-positions-art4.json을 tools 폴더에 넣고 알려 주세요. 수묵 채색(4안)과 고전 게임(5안)은 같은 위치를 씁니다. 「복사」로 내용을 붙여 넣어 주셔도 됩니다.<br>
         · 거리와 행군 일수는 실제 위경도로 재므로, 위치를 옮겨도 게임 밸런스는 바뀌지 않습니다.<br>
         · 길은 흰 점선, 큰 강을 건너거나 따라가는 수로(수전이 벌어지는 길)는 파란 점선입니다.
       </p>
@@ -86,15 +86,13 @@
   (function (S) {
     const $ = (s) => document.querySelector(s);
     S.MAP = S.MAPS["main"];
-    // Which painting: ?art=4 (수묵 채색, the default) or ?art=2 (고전 게임).
-    // Each keeps its own places.
-    const ART = new URLSearchParams(location.search).get("art") === "2" ? 2 : 4;
+    // The places of 4안, which 5안 (고전 게임) shares: the same land.
+    const ART = 4;
     S.setMapArt(ART);
     const KEY = "sowsam.editor.pos.art" + ART;
     const FILE = `sowsam-positions-art${ART}.json`;
-    $("#artName").textContent = ART === 4 ? "· 4안 (수묵 채색)" : "· 2안 (고전 게임)";
-    $("#artOther").textContent = ART === 4 ? "→ 2안 편집" : "→ 4안 편집";
-    $("#artOther").href = "?art=" + (ART === 4 ? 2 : 4);
+    $("#artName").textContent = "· 4안·5안 (수묵 채색, 고전 게임)";
+    $("#artOther").remove();
     const T = S.MAP.terrain;
     const svg = $("#map");
 
