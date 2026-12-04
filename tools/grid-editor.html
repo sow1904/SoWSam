@@ -117,6 +117,7 @@
         <h2>강제로 이은 길 <span class="n" id="nAdd"></span></h2><ul id="listAdd"></ul>
         <h2>끊은 길 <span class="n" id="nBlock"></span></h2><ul id="listBlock"></ul>
         <h2>옮긴 장소 <span class="n" id="nAt"></span></h2><ul id="listAt"></ul>
+        <h2>소속을 정한 곳 <span class="n" id="nCountry"></span></h2><ul id="listCountry"></ul>
         <h2>새 거점 <span class="n" id="nPlaces"></span> <button class="small" id="newPlace">+ 거점 추가</button></h2><ul id="listPlaces"></ul>
         <h2>칠한 칸 <span class="n" id="nCells"></span> <button class="small" id="clearCells">모두 지우기</button></h2>
       </details>
@@ -158,7 +159,7 @@
   if (!S.GRID) { document.body.innerHTML = "<p style='padding:20px'>js/data/grid.js 가 없습니다. <code>node tools/mapgen.js out.png --geo --grid</code> 로 먼저 만드세요.</p>"; return; }
 
   // ---------- the fixes being edited ----------
-  const norm = (f) => ({ places: (f.places || []).map((x) => x.slice()), cells: (f.cells || []).map((x) => x.slice()), add: (f.add || []).map((x) => x.slice()), block: (f.block || []).map((x) => x.slice()), at: Object.assign({}, f.at || {}) });
+  const norm = (f) => ({ places: (f.places || []).map((x) => x.slice()), cells: (f.cells || []).map((x) => x.slice()), add: (f.add || []).map((x) => x.slice()), block: (f.block || []).map((x) => x.slice()), at: Object.assign({}, f.at || {}), country: Object.assign({}, f.country || {}) });
   let fix = norm(S.GRID_FIX || {});
   const fileText = serialize(fix); // as on disk
   let savedText = fileText;
@@ -166,7 +167,7 @@
   const key = S.gridKey;
 
   // ---------- computed ----------
-  let g, res, hand, places, byId, nameOf, base, baseCtx;
+  let g, res, hand, places, byId, nameOf, base, baseCtx, country, autoCountry;
   const KINDS = [
     ["plain", "평지 ×1", "#f0ebdc"], ["hill", "구릉 ×2", "#d6c4a0"], ["trail", "산길 ×3", "#bda584"], ["rough", "험지 ×4", "#a0805c"], ["mountain", "산 ×8", "#544030"],
     ["wall", "막힘", "#1d1b19"], ["ford", "나루", "#fad228"], ["erase", "원래대로", "#ffffff"],
@@ -184,6 +185,10 @@
     hand = S.gridHandRoads(M, SITES);
     byId = Object.fromEntries(res.placed.map((n) => [n.id, n]));
     nameOf = Object.fromEntries(places.map((n) => [n.id, n.name]));
+    // the city each place belongs to, as the game works it out (js/gridgame.js)
+    const w = [...res.edges.values()].map((e) => [e.a, e.b, e.km * S.gridRough(e.cost * g.km / Math.max(1, e.km))]);
+    autoCountry = S.gridCountries(Object.keys(M.cities), w, {});
+    country = S.gridCountries(Object.keys(M.cities), w, fix.country);
     if (measure && measure.b) runMeasure(); // the measured way follows the edits
     drawBase();
     renderPanel();
@@ -608,6 +613,7 @@
     fill("listAdd", "nAdd", fix.add.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.edges.has(key(a, b)) ? `${res.edges.get(key(a, b)).km}km` : "길 없음", [["풀기", () => toggleAdd(a, b)]], () => focusPair(a, b, "road", key(a, b)))));
     fill("listBlock", "nBlock", fix.block.map(([a, b]) => li(`${nm(a)}–${nm(b)}`, res.cut.some((e) => key(e.a, e.b) === key(a, b)) ? "" : "지금은 원래 없음", [["풀기", () => toggleBlock(a, b)]], () => focusPair(a, b, "cut", key(a, b)))));
     fill("listAt", "nAt", Object.entries(fix.at).map(([id, [c, r]]) => li(nm(id), `${c},${r}`, [["원래 자리", () => change(() => { delete fix.at[id]; })]], () => focusPlace(id))));
+    fill("listCountry", "nCountry", Object.entries(fix.country).map(([id, c]) => li(`${nm(id)} → ${nm(c)}`, `자동이면 ${nm(autoCountry[id]) || "없음"}`, [["자동으로", () => change(() => { delete fix.country[id]; })]], () => focusPlace(id))));
     fill("listPlaces", "nPlaces", fix.places.map(([id, name, lat, lon, kindV]) => li(`${name}`, `${PLACE_KINDS[kindV] || kindV || "요새"} · ${id}`, [["지우기", () => removePlace(id, name)]], () => focusPlace(id))));
     $("nCells").textContent = fix.cells.length;
     const dirty = serialize(fix) !== savedText;
@@ -687,6 +693,15 @@
       const kindName = PLACE_KINDS[n.kind] || n.kind;
       const roads = [...res.edges.values()].filter((e) => e.a === n.id || e.b === n.id).map((e) => `${nm(e.a === n.id ? e.b : e.a)} ${e.km}km`);
       box.innerHTML = `<b>${esc(n.name)}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "");
+      if (n.kind !== "city" && !pendingA) {
+        // the city it belongs to: by default the nearest by road
+        const auto = autoCountry[n.id], cur = fix.country[n.id] || "";
+        const cities = Object.keys(M.cities).sort((x, y) => nm(x).localeCompare(nm(y), "ko"));
+        box.innerHTML += `<div class="row" style="margin-top:4px"><label>소속 성 <select id="eCountry">
+          <option value="">자동 (${auto ? esc(nm(auto)) : "없음"}, 길로 가장 가까운 성)</option>
+          ${cities.map((c) => `<option value="${c}"${c === cur ? " selected" : ""}>${esc(nm(c))}</option>`).join("")}
+        </select></label></div>`;
+      }
       const p = fix.places.find((x) => x[0] === n.id);
       if (p && !pendingA) {
         // a place made here: its name, kind and note can be changed
@@ -706,6 +721,11 @@
         box.querySelector(".form").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); apply(); } };
         $("eDel").onclick = () => removePlace(p[0], p[1]);
       }
+      // (after the form above: += remakes the box)
+      if ($("eCountry")) $("eCountry").onchange = (ev) => {
+        const v = ev.target.value, auto = autoCountry[n.id];
+        change(() => { if (v && v !== auto) fix.country[n.id] = v; else delete fix.country[n.id]; });
+      };
       return;
     }
     const [a, b] = sel.key.split("|");
@@ -731,7 +751,7 @@
     if (!confirm(`${name}을(를) 지울까요? 이 거점에 강제로 잇거나 끊은 길도 함께 지워집니다.`)) return;
     sel = null;
     change(() => {
-      fix.places = fix.places.filter((p) => p[0] !== id); delete fix.at[id];
+      fix.places = fix.places.filter((p) => p[0] !== id); delete fix.at[id]; delete fix.country[id];
       fix.add = fix.add.filter(([a, b]) => a !== id && b !== id); fix.block = fix.block.filter(([a, b]) => a !== id && b !== id);
     });
   }
@@ -750,6 +770,7 @@
     const cellLines = [];
     for (let j = 0; j < cells.length; j += 6) cellLines.push("      " + cells.slice(j, j + 6).map(([c, r, v]) => `[${c}, ${r}, ${q(v)}]`).join(", ") + ",");
     const at = Object.entries(f.at).sort((x, y) => x[0].localeCompare(y[0])).map(([id, [c, r]]) => `      ${id}: [${c}, ${r}], // ${n0(id)}`);
+    const country = Object.entries(f.country || {}).sort((x, y) => x[0].localeCompare(y[0])).map(([id, c]) => `      ${id}: ${q(c)}, // ${n0(id)} → ${n0(c)}`);
     const places = f.places.map(([id, name, lat, lon, kind, note]) => `      [${q(id)}, ${q(name)}, ${lat}, ${lon}, ${q(kind || "fort")}${note ? ", " + q(note) : ""}],`);
     const block = (name, lines) => lines.length ? [`    ${name}: [`, ...lines, "    ],"] : [`    ${name}: [],`];
     return [
@@ -757,6 +778,7 @@
       "// (it saves this whole file), or by hand. Read by js/gridroads.js.",
       "//   places: [id, name, lat, lon, kind, note?]  new places not in the game yet",
       "//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank)",
+      "//   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)",
       "//   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)",
       "//   add:    [a, b, note?]  a road the grid must have, even through another place",
       "//   block:  [a, b, note?]  a road the grid must not have",
@@ -766,6 +788,7 @@
       "  S.GRID_FIX = {",
       ...block("places", places),
       ...(at.length ? ["    at: {", ...at, "    },"] : ["    at: {},"]),
+      ...(country.length ? ["    country: {", ...country, "    },"] : ["    country: {},"]),
       ...block("cells", cellLines),
       ...block("add", pairs(f.add)),
       ...block("block", pairs(f.block)),

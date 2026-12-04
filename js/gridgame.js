@@ -14,12 +14,8 @@
   // times the straight line, the hand roads were 1.3 times, so flat roads
   // keep their old length.
   S.GRID_WIND = 1.2;
-  // How much of the grid's roughness a march feels: 1 would be all of it (a
-  // ×3 mountain road takes three times as long as the plain). At 1 the passes
-  // were about twice as slow as the hand roads (정형 563 km against 283), so
-  // half for now; the user may raise it after playtests.
-  S.GRID_ROUGH_K = 0.5;
-  S.gridRough = (r) => 1 + S.GRID_ROUGH_K * Math.max(0, (r || 1) - 1);
+  // How much of the grid's roughness a march feels: S.GRID_ROUGH_K and
+  // S.gridRough in js/gridroads.js (the grid editor uses them too).
 
   function roadData() {
     let data = S.GRID_ROADS || null;
@@ -29,7 +25,7 @@
         const t = Date.now();
         const g = S.gridOpen(S.GRID, S.GRID_FIX);
         const res = S.gridRoads(g, S.gridPlaces(S.MAPS.main, S.FORT_SITES.main, S.GRID_FIX), S.GRID_FIX, { log: () => {} });
-        data = Object.assign(S.gridRoadData(g, res.placed, res.edges), { stamp });
+        data = Object.assign(S.gridRoadData(g, res.placed, res.edges), { stamp, country: S.GRID_FIX.country || {} });
         if (typeof console !== "undefined") console.warn(`grid-roads.js is out of date: roads worked out now (${Date.now() - t} ms). node tools/grid-roads.js saves them.`);
       }
     }
@@ -57,22 +53,12 @@
       (adj[b] = adj[b] || []).push(a);
     }
     // Each stronghold and 거점 lies in the country of the city nearest to it
-    // by road (march days). Neighbouring cities are those whose countries a
-    // road joins (as a road through a stronghold made its two ends
-    // neighbours). Not every city a chain of 거점 reaches: they lie close
-    // together, and such chains go everywhere.
-    const country = {}, dist = {}, done = new Set();
-    for (const c of Object.keys(M.cities)) if (adj[c]) { country[c] = c; dist[c] = 0; }
-    for (;;) {
-      let cur = null;
-      for (const id in dist) if (!done.has(id) && (cur === null || dist[id] < dist[cur])) cur = id;
-      if (cur === null) break;
-      done.add(cur);
-      for (const n of adj[cur]) {
-        const L = links[key(cur, n)], d = dist[cur] + L.km * L.r;
-        if (!(n in dist) || d < dist[n]) { dist[n] = d; country[n] = country[cur]; }
-      }
-    }
+    // by road (march days), or of the city the fixes name (S.gridCountries).
+    // Neighbouring cities are those whose countries a road joins (as a road
+    // through a stronghold made its two ends neighbours). Not every city a
+    // chain of 거점 reaches: they lie close together, and such chains go
+    // everywhere.
+    const country = S.gridCountries(Object.keys(M.cities), Object.values(links).map((L) => [L.a, L.b, L.km * L.r]), data.country);
     const neighbors = {};
     const join = (a, b) => {
       if (!a || !b || a === b) return;

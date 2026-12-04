@@ -1,11 +1,12 @@
 // Roads of the terrain grid (C안), worked out by tools/grid-roads.js from js/data/grid.js
 // and js/data/grid-fix.js. Do not edit by hand: fix the grid in tools/grid-editor.html and
 // run the tool again. sites: new places [name, kind, lat, lon]. roads: [a, b, km,
-// roughness (plain-cell cost per km), line as lat, lon, lat, lon, ...].
+// roughness (plain-cell cost per km), line as lat, lon, lat, lon, ...]. country: places
+// whose city the user named (else the nearest city by road).
 (function () {
   const S = (globalThis.SAM = globalThis.SAM || {});
   S.GRID_ROADS = {
-    stamp: "ybot9n",
+    stamp: "1kbzs93",
     sites: {
       "guandu": ["관도","fort",34.73,114],
       "gisan": ["기산","site",34,105.16],
@@ -72,6 +73,7 @@
       "sangrak": ["상락","site",33.91,110.46],
       "seoanpyeong": ["서안평","site",40.28,124.23],
     },
+    country: {"yeoyang":"weijun"},
     roads: [
       ["hangu","hongnong",62,3.65,[34.71,111.73,34.62,111.09]],
       ["hedong","hongnong",62,4.23,[35.07,111.2,34.8,111.31,34.62,111.09]],

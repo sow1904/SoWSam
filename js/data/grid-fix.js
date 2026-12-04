@@ -2,6 +2,7 @@
 // (it saves this whole file), or by hand. Read by js/gridroads.js.
 //   places: [id, name, lat, lon, kind, note?]  new places not in the game yet
 //   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank)
+//   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)
 //   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)
 //   add:    [a, b, note?]  a road the grid must have, even through another place
 //   block:  [a, b, note?]  a road the grid must not have
@@ -91,6 +92,9 @@
       xinye: [154, 126], // 신야
       youfufeng: [109, 103], // 부풍
       ziwu: [121, 107], // 자오곡
+    },
+    country: {
+      yeoyang: "weijun", // 여양 → 업
     },
     cells: [
       [236, 31, "plain"], [235, 32, "plain"], [234, 33, "plain"], [233, 34, "plain"], [231, 35, "plain"], [232, 35, "plain"],

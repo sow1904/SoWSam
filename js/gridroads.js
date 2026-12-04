@@ -244,6 +244,43 @@
     return { placed, edges, cut, dropped, D };
   };
 
+  // How much of the grid's roughness a march feels: 1 would be all of it (a
+  // ×3 mountain road takes three times as long as the plain). At 1 the passes
+  // were about twice as slow as the hand roads (정형 563 km against 283), so
+  // half for now; the user may raise it after playtests.
+  S.GRID_ROUGH_K = 0.5;
+  S.gridRough = (r) => 1 + S.GRID_ROUGH_K * Math.max(0, (r || 1) - 1);
+
+  // The country (the city it belongs to) of every place on the roads. Each
+  // stronghold and 거점 lies in the country of the city nearest to it by road
+  // (km × how much the roughness slows a march), unless the fixes name its
+  // city (fix.country, e.g. 여양 is a county of 위군, though 동군 is nearer).
+  // A named city counts for that place alone: places beyond it keep the
+  // country of the city nearest to them.
+  //   cities: city ids; roads: [a, b, weight]; fixed: { place: city }
+  S.gridCountries = function (cities, roads, fixed) {
+    const adj = {};
+    for (const [a, b, w] of roads) {
+      (adj[a] = adj[a] || []).push([b, w]);
+      (adj[b] = adj[b] || []).push([a, w]);
+    }
+    const isCity = new Set(cities);
+    const country = {}, dist = {}, done = new Set();
+    for (const c of cities) if (adj[c]) { country[c] = c; dist[c] = 0; }
+    for (;;) {
+      let cur = null;
+      for (const id in dist) if (!done.has(id) && (cur === null || dist[id] < dist[cur])) cur = id;
+      if (cur === null) break;
+      done.add(cur);
+      for (const [n, w] of adj[cur]) {
+        const d = dist[cur] + w;
+        if (!(n in dist) || d < dist[n]) { dist[n] = d; country[n] = country[cur]; }
+      }
+    }
+    for (const [id, c] of Object.entries(fixed || {})) if (adj[id] && !isCity.has(id) && isCity.has(c)) country[id] = c;
+    return country;
+  };
+
   // A short fingerprint of the grid and the fixes: the game uses it to tell
   // whether js/data/grid-roads.js was made from the files it has.
   S.gridStamp = function (G, fix) {
