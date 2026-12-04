@@ -196,7 +196,7 @@
     return `<h3>길로 이어진 곳</h3><div class="links">${S.links(state, p.id).map((n) => {
       const nc = S.place(state, n);
       // A 거점 of the terrain grid (js/gridgame.js) is only a point on the road for now.
-      if (S.isSite && S.isSite(n)) return `<button data-action="select" data-city="${n}" title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
+      if (S.isSite && S.isSite(n) && !S.isFort(state, n)) return `<button data-action="select" data-city="${n}" title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
       return `<button data-action="select" data-city="${n}" style="border-left:4px solid ${UI.forceColor(nc.owner)}">${nc.name}${S.isFort(state, n) ? " (" + S.FORT_KINDS[nc.kind] + ")" : ""} ${UI.troopsText(nc, true)}</button>`;
     }).join("")}</div>`;
   }
@@ -325,12 +325,30 @@
       const L = G.links[S.roadKey(n.id, b)], p = S.place(state, b);
       return `<button data-action="select" data-city="${b}">${p ? p.name : b} ${L ? L.gameKm + "km" : ""}</button>`;
     }).join("");
-    return `<h2>${n.name}<span class="badge">${kind}</span></h2>` +
+    const flag = S.siteFlag && S.siteFlag(state, n.id);
+    return `<h2>${n.name}<span class="badge"${flag ? ` style="--force:${UI.forceColor(flag)}"` : ""}>${kind}${flag ? " · " + S.forceName(state, flag) + " 깃발" : ""}</span></h2>` +
       `<div class="cinfo"><div>소속: ${home && state.cities[home] ? state.cities[home].name : "없음"}</div></div>` +
       `<h3>이어진 길</h3><div class="links">${roads}</div>` +
-      `<p class="hint">길 위의 지점입니다. 지금은 누구의 것도 아니어서 어느 세력이든 지나갈 수 있습니다.</p>`;
+      `<p class="hint">길 위의 지점입니다. 진이 없으면 어느 세력이든 지나갈 수 있습니다. ` +
+      `다른 세력의 땅에서 군대가 지나가면 그 군대의 깃발이 서고, 자기 땅으로 지나가거나 이 땅의 성 주인이 바뀌면 내려갑니다. ` +
+      `수송 명령으로 병사를 보내면 이곳에 진을 칩니다.</p>`;
+  }
+  // A camp (진) on a 거점 (js/sites.js).
+  function campSummary(f) {
+    const ally = f.owner && S.allied(state, state.playerForce, f.owner) ? " · 동맹" : "";
+    const home = state.cities[S.countryOf(f.id)] || state.cities[f.home];
+    const src = f.owner ? S.campSource(state, f) : null;
+    const goal = f.resume && S.place(state, f.resume.target);
+    return `<h2>${f.name} 진<span class="badge" style="--force:${UI.forceColor(f.owner)}">${S.forceName(state, f.owner)}${ally}</span></h2>` +
+      `<div class="cinfo"><div>거점에 친 진 · 소속 ${home ? home.name : "없음"}</div></div>` +
+      `<div class="stats">` + stat("병력", UI.troopsText(f)) + stat("훈련", f.train) + stat("목책", `${f.wall}/${f.wallMax}`) + stat("군량", Math.floor(f.food).toLocaleString()) + `</div>` +
+      (goal ? `<p>${S.ro(goal.name)} 가던 길에 출격을 받아 진을 쳤습니다. 적이 물러나면 다시 진군합니다.</p>` : "") +
+      `<p class="hint">거점에 친 임시 진영입니다. 길을 막으므로 적은 진을 치거나 돌아가야 합니다. ` +
+      `군량은 길로 ${S.CAMP.reach}일 안에 있는 가장 가까운 아군 도시에서 채웁니다(지금: ${src ? src.name : "없음, 군량이 떨어지면 병사가 달아납니다"}). ` +
+      `병사와 무장이 모두 떠나면 진은 사라집니다.</p>`;
   }
   function fortSummary(f) {
+    if (f.kind === "camp") return campSummary(f);
     const ends = f.road.map((id) => state.cities[id].name);
     const between = ends.length > 2 ? `${ends[0]}에서 ${S.ro(ends.slice(1).join("·"))} 가는 길` : ends.length === 1 ? `${ends[0]} 곁` : `${ends.join("–")} 사이 길`;
     const ally = f.owner && S.allied(state, state.playerForce, f.owner) ? " · 동맹" : "";
@@ -390,7 +408,7 @@
           .map((c) => `<button data-action="select" data-city="${c.id}">${c.name} (${S.idle(state, c.id).length})</button>`).join("")}</div>`);
       return;
     }
-    if (S.isSite && S.isSite(UI.selected)) {
+    if (S.isSite && S.isSite(UI.selected) && !S.isFort(state, UI.selected)) {
       UI.setHTML(info, siteSummary(S.siteNode(UI.selected)));
       win.classList.add("hidden");
       return;

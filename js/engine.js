@@ -821,7 +821,8 @@
   S.move = function (state, cid, targetCid, oids, troops, gold, food, res) {
     const c = S.place(state, cid);
     const t = S.place(state, targetCid);
-    const claim = t && S.isFort(state, targetCid) && t.built && !t.owner && t.troops <= 0;
+    // An empty stronghold is claimed; on an empty 거점 the convoy pitches a camp (js/sites.js).
+    const claim = t && ((S.isFort(state, targetCid) && t.built && !t.owner && t.troops <= 0) || (S.isSite && S.isSite(targetCid) && !S.isFort(state, targetCid)));
     if (!c || !t || (t.owner !== c.owner && !claim) || t === c) return fail("자기 세력의 다른 도시나 거점, 비어 있는 거점으로만 수송할 수 있습니다.");
     const route = S.route(state, cid, targetCid, "cargo");
     if (!route) return fail("아군 영토로 이어진 도시로만 수송할 수 있습니다.");

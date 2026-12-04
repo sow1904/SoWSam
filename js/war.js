@@ -633,6 +633,9 @@
     const men = nav ? nav.men : troops;
     const est = S.estimate(state, nav ? nav.port.id : fromId, t.id, go, nav ? nav.left : troops, unit);
     if (nav && nav.land && nav.land.lostD) { const seen = S.seenTroops(state, fid, t); est.ratio *= seen / Math.max(1, seen - nav.land.lostD); }
+    // Going round enemy places on the way: what they may cost (js/sites.js).
+    const bypass = S.bypassRisk ? S.bypassRisk(state, way, fid, men) : 0;
+    est.ratio *= 1 - bypass;
     // The rations, as S.attack will ask for them.
     const plan = S.marchPlan(state, way, nav ? S.mixCounts(unit, men) : unit, men, nav && nav.port);
     const fromHere = S.drawFood(state, way.path, fid, plan.food, true);
@@ -643,7 +646,7 @@
       const grow = (p) => Math.max(0, S.trendOf(p)) / Math.max(1, p.troops);
       est.ratio *= (1 + grow(nav ? nav.port : from) * wait) / (1 + grow(t) * wait);
     }
-    return { unit, est, go, wait, fromHere };
+    return { unit, est, go, wait, fromHere, bypass };
   }
   // Troops a place gained (or lost) a month of late (runTribute keeps the
   // last six months).

@@ -543,6 +543,16 @@
       (o.pass ? `<span class="hint">예상: 상륙 성공, 뭍에 오르는 병사 약 ${fmt(o.left)}명</span><br>` : `<span class="bad">예상: 상륙 실패</span><br>`);
   }
 
+  // The enemy places the road goes round (js/sites.js): they may sortie onto
+  // the march, raid its supply during the siege, and harry a retreat.
+  function bypassLine(way, fid, men) {
+    if (!way || !S.flankPlaces) return "";
+    const near = S.flankPlaces(state, way.path, fid, [way.id]);
+    if (!near.length) return "";
+    const names = near.map((P) => { const p = S.place(state, P.id); return `${p.name}(${fmt(S.seenTroops ? S.seenTroops(state, fid, p) : p.troops)})`; }).join(", ");
+    const risk = Math.round(S.bypassRisk(state, way, fid, men) * 100);
+    return `<span class="bad">우회: ${names} 곁을 지납니다</span> · 측면 출격, 보급로 습격, 퇴각 손실 위험${risk ? ` (전력 약 ${risk}% 깎임)` : ""}<br>`;
+  }
   function updateEstimate() {
     const from = S.place(state, UI.selected);
     const way = S.attackTargets(state, UI.selected).find((x) => x.id === $("#atTarget").value);
@@ -571,7 +581,7 @@
       (threat && threat.pct > 0
         ? `출격 위험: ${threat.leader.name}${S.hasSkill(threat.leader, "야전") ? " (야전)" : ""} 하루 ${threat.pct}% · 성 밖 싸움 상성 ${edgeLabel(field)}<br>`
         : `출격 위험: 없음<br>`) +
-      landingLine(nav) +
+      landingLine(nav) + bypassLine(way, from.owner, sent) +
       `<span class="hint">병사 ${fmt(sent)}명 · ${plan ? plan.days : 0}일 뒤 도착 · 군량 ${plan ? plan.food : 0}${plan && S.pathRough(state, plan.path) > 1.05 ? " (험로)" : ""} · 지금 기준이며 도착할 때까지 적 병력이 바뀔 수 있습니다.</span>`;
   }
 

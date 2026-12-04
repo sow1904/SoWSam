@@ -131,6 +131,7 @@
     b.log.push(line);
     b.last = line;
   }
+  S.battleSay = say;
   function hold(state, b, ids) {
     for (const id of ids) if (state.officers[id]) state.officers[id].transit = "b" + b.id;
   }
@@ -652,6 +653,7 @@
     b.def.morale += swing(lossD, lossA, 6) - (t.wall < 100 ? 2 : 0);
     if (b.relief) reliefDay(state, b, atk);
     tendSupply(state, b, A);
+    if (S.flankRaidDay) S.flankRaidDay(state, b); // the places it went round raid its supply (js/sites.js)
     feedBesiegers(state, b);
     if (t.food <= 0) b.def.morale -= 8;
     if (b.day <= 3 || b.day % 5 === 0 || lossA + lossD > (A.troops + t.troops) * 0.06 || b.reliefLine) {
@@ -665,7 +667,7 @@
     if (b.def.morale <= 20) { b.fell = "breach"; return "capture"; }
     if (A.troops < A.troops0 * S.SIEGE_BREAK.troops) { b.broke = "rout"; return "retreat"; }
     if (A.morale <= S.SIEGE_BREAK.morale) { b.broke = "morale"; return "retreat"; }
-    if (b.day >= S.SIEGE_MAX_DAYS) return "retreat";
+    if (b.day >= (b.maxDays || S.SIEGE_MAX_DAYS)) return "retreat"; // a flank sortie keeps a short while (js/sites.js)
     return null;
   }
 
@@ -1227,6 +1229,8 @@
     } else {
       say(b, `공격 실패. ${S.josa(foe, "이", "가")} ${troops}명${w ? `과 부상병 ${w.n}명` : ""}을 이끌고 물러납니다.`);
     }
+    // Past the places it went round on the way, the way back costs more (js/sites.js).
+    if (S.retreatLoss && outcome !== "allied") troops -= S.retreatLoss(state, b, troops, !b.broke);
     letGo(state, b, A.officers);
     S.sendHome(state, { officers: A.officers, force: A.force, path: A.path, target: b.place, origin: A.origin, train: A.train, unit: A.unit, navy: A.navy }, troops, w);
   }

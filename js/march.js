@@ -341,15 +341,11 @@
 
   // The same on the terrain grid's roads (js/gridgame.js), where roads meet
   // at strongholds and 거점: the nearest way past empty or friendly places
-  // to each place that stops us. A city counts only if it neighbours the
-  // country we march from: the 거점 lie close together, and their chains
-  // would otherwise lead an army round behind every city for nothing.
-  // TODO(우회): the price of passing enemy cities by (flank sorties, supply,
-  // retreat), then let armies go farther.
+  // to each place that stops us. An army may go round enemy cities to one
+  // behind them, at a price (js/sites.js, 우회의 대가) that the computer
+  // weighs before it goes (S.bypassRisk in judgeWay, js/war.js).
   function gridTargets(state, from) {
     const me = S.place(state, from).owner;
-    const home = S.countryOf(from) || (state.forts && state.forts[from] && state.forts[from].home) || from;
-    const near = new Set(S.neighbors(home).concat([home]));
     const dist = { [from]: 0 }, prev = {}, done = new Set(), q = heap(), best = {};
     q.push(0, from);
     while (q.size) {
@@ -359,7 +355,7 @@
       if (cur !== from) {
         const p = S.place(state, cur);
         if (state.cities[cur]) {
-          if (near.has(cur) && p.owner !== me && !S.allied(state, me, p.owner)) best[cur] = true;
+          if (p.owner !== me && !S.allied(state, me, p.owner)) best[cur] = true;
           continue;
         }
         if (!S.passable(state, cur, me)) { best[cur] = true; continue; }

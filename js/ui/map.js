@@ -431,11 +431,15 @@
         svg += `<path class="nb-arrow${v}" d="${d}" marker-end="url(#nbHead${v})"/>`;
       }
     }
-    // 거점: small points on the roads, named on hover; picking one shows its roads.
+    // 거점: small points on the roads, named on hover; picking one shows its
+    // roads. One an army last marched through in a foreign country carries
+    // its flag; a camp on one is drawn with the strongholds (js/sites.js).
     for (const id of S.siteIds ? S.siteIds() : []) {
-      const n = S.siteNode(id);
-      svg += `<g class="site-pt${id === UI.selected ? " sel" : ""}" data-city="${id}"><title>${n.name}</title>` +
-        `<circle class="site-hit" cx="${n.x}" cy="${n.y}" r="9"/><circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"/></g>`;
+      if (state.forts && state.forts[id]) continue;
+      const n = S.siteNode(id), flag = S.siteFlag && S.siteFlag(state, id);
+      svg += `<g class="site-pt${id === UI.selected ? " sel" : ""}" data-city="${id}"><title>${n.name}${flag ? " · " + S.forceName(state, flag) : ""}</title>` +
+        `<circle class="site-hit" cx="${n.x}" cy="${n.y}" r="9"/><circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"/>` +
+        (flag ? pennant(flag, n.x, n.y, 13 * UI.iconK) : "") + `</g>`;
     }
     UI.setHTML($("#roadLayer"), svg);
 
@@ -445,7 +449,7 @@
       const html = flagDefs();
       if (defs.__html !== html) { defs.innerHTML = html; defs.__html = html; }
     }
-    setGlyphs($("#fortLayer"), Object.values(state.forts || {}).map((f) => fortGlyph(f, targets)));
+    setGlyphs($("#fortLayer"), Object.values(state.forts || {}).map((f) => (f.kind === "camp" ? campGlyph(f, targets) : fortGlyph(f, targets))));
     // The terrain picture packs the north China plain tightly, so icons shrink there.
     const k = T ? 0.72 : 1;
     setGlyphs($("#cityLayer"), S.cityList(state).map((c) => {
@@ -472,6 +476,22 @@
     if (!(drag && UI.dragged)) applyView();
   };
 
+  // A small flag on a 거점 or camp, its foot at (x, y): the force's banner
+  // in 4안, a pennant of its colour otherwise.
+  function pennant(fid, x, y, h) {
+    if (art4()) return flagAt(fid, x, y, h);
+    const w = h * 0.7;
+    return `<path class="pennant" d="M${r1(x)},${r1(y)} V${r1(y - h)} L${r1(x + w)},${r1(y - h * 0.75)} L${r1(x)},${r1(y - h * 0.5)}" fill="${UI.forceColor(fid)}"/>`;
+  }
+  // A camp (진, js/sites.js): a tent under its owner's flag.
+  function campGlyph(f, targets) {
+    const cls = ["fort camp", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
+    const s = 8, x = f.x, y = f.y;
+    const tent = `<path class="tent" d="M${x - s},${y + 5} L${x},${y - 7} L${x + s},${y + 5} Z"/><path class="tent-door" d="M${x - 2.5},${y + 5} L${x},${y - 1} L${x + 2.5},${y + 5} Z"/>`;
+    const foot = { x, y: y + 8 * UI.fortK };
+    return `<g class="${cls}" data-city="${f.id}"><g${scaleAt(f, UI.fortK)}><circle class="ring" cx="${x}" cy="${y}" r="12"/>${tent}${f.owner ? pennant(f.owner, x + 1, y - 6, 13) : ""}</g>` +
+      `<g${scaleAt(foot)}><text class="name" x="${x}" y="${foot.y + 9}">${f.name} 진</text></g></g>`;
+  }
   // How far from a place's centre an arrow starts or ends: clear of its icon.
   function clearance(id) {
     if (state.cities[id]) return 20 * UI.cityK;

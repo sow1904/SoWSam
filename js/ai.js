@@ -568,6 +568,7 @@
   const fitFor = (f) => (f.kind === "port" ? (o) => (S.hasSkill(o, "수전") ? 100 : 0) + o.cmd - o.pol / 2 : (o) => o.cmd + o.war - o.pol);
   function manageForts(state, fid) {
     for (const f of S.fortsOf(state, fid)) {
+      if (f.kind === "camp") continue; // camps come and go by themselves (js/sites.js)
       const near = S.links(state, f.id);
       const front = near.some((n) => { const p = S.place(state, n); return p.owner !== fid && !(p.owner && S.allied(state, fid, p.owner)); });
       const staff = S.serving(state, f.id);

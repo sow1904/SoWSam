@@ -8,11 +8,12 @@
 (function (S) {
   const fail = (msg) => ({ ok: false, msg });
 
-  S.FORT_KINDS = { pass: "관문", fort: "요새", port: "항구" };
+  S.FORT_KINDS = { pass: "관문", fort: "요새", port: "항구", camp: "진" };
   S.FORT_STATS = {
     pass: { wallMax: 1600, troops: 1500 }, // the lie of the land does most of the work
     fort: { wallMax: 1200, troops: 2000 }, // high walls and deep stores
     port: { wallMax: 500, troops: 2000 }, // a stockade on the shore
+    camp: { wallMax: 300, troops: 0 }, // 진: a camp on a 거점 (js/sites.js)
   };
   // Ports (항구): strongholds on a great river or the sea where ships are
   // built and kept. A port stands by its city (a road on land) and reaches
@@ -220,7 +221,9 @@
       if (f.wall < f.wallMax) f.wall = Math.min(f.wallMax, f.wall + 20);
       if (!f.owner || f.troops <= 0) continue;
       const need = S.foodUse(f.troops);
-      const src = S.links(state, f.id).map((id) => state.cities[id]).filter((c) => c && c.owner === f.owner).sort((a, b) => b.food - a.food)[0];
+      // A camp eats from the nearest own city within reach (js/sites.js).
+      const src = f.kind === "camp" ? S.campSource(state, f)
+        : S.links(state, f.id).map((id) => state.cities[id]).filter((c) => c && c.owner === f.owner).sort((a, b) => b.food - a.food)[0];
       if (src && f.food < need * 3) {
         const amt = Math.min(src.food, need * 3 - f.food);
         src.food -= amt;

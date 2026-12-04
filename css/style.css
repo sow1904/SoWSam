@@ -297,6 +297,9 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 /* 거점 (js/gridgame.js): small points on the roads */
 .site-dot { fill: var(--road); opacity: 0.8; }
 .site-pt { cursor: pointer; }
+.pennant { stroke: #2a2014; stroke-width: 0.8; stroke-linejoin: round; }
+.camp .tent { fill: #e4d3ad; stroke: #2a2014; stroke-width: 1.2; stroke-linejoin: round; }
+.camp .tent-door { fill: #4a3a28; }
 .site-hit { fill: transparent; r: calc(9px * var(--k, 1)); }
 .site-pt:hover .site-dot, .site-pt.sel .site-dot { fill: #ffcf5a; opacity: 1; }
 /* Arrows from the place picked to the places next to it on the roads. */
