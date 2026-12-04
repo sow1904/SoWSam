@@ -558,6 +558,8 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 
 /* The season's map dissolving in over the last (js/ui/map.js); keep in step with UI.SEASON_FADE_MS. */
 .terrain-fade { transition: opacity 2s ease-in-out; pointer-events: none; }
+/* The 4096 picture over the 2048 at a close zoom (js/ui/map.js terrainDetail). */
+.terrain-hi { transition: opacity .5s ease-in-out; pointer-events: none; }
 
 /* The fall of a force (js/ui/seasons.js UI.showCollapse). */
 #collapsePop { position: fixed; inset: 0; z-index: 61; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); cursor: pointer; }

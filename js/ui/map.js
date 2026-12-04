@@ -98,6 +98,7 @@
     svg.classList.toggle("far", view.zoom < 0.75);
     for (const x of both()) x.classList.toggle("panorama", UI.panorama);
     miniBox();
+    terrainDetail();
     // A new zoom: the icons are drawn again at their new scale.
     document.body.classList.toggle("panorama", UI.panorama); // the side panel and the small map step aside (css)
     const r2 = (x) => Math.round(x * 100) / 100;
@@ -109,10 +110,39 @@
     }
   }
 
+  // ---------- the finer picture for a close zoom ----------
+  // A painting with a 4096 copy (T.hi, 5안) shows it over the 2048 once the
+  // map is zoomed in this close (screen pixels per map pixel), and lets it go
+  // a little below, so it does not flicker at the edge. The 4096 is fetched
+  // only when first wanted and shown, fading in, once it has come.
+  // why: the user's choice; the 2048 keeps the classic grain, the 4096 is
+  // sharper close up.
+  const HI_ZOOM = { on: 1.6, off: 1.4 };
+  function terrainDetail() {
+    const T = S.MAP && S.MAP.terrain, base = $("#mapBase"), hi = base && base.querySelector(".terrain-hi");
+    if (!hi || !T || !T.hi || !state) return;
+    const want = T.hi[S.seasonOf ? S.seasonOf(state.month) : 1];
+    hi.__on = !UI.panorama && view.zoom >= (hi.__on ? HI_ZOOM.off : HI_ZOOM.on);
+    if (!hi.__on || hi.getAttribute("href") !== want) hi.style.opacity = "0";
+    if (!hi.__on) return;
+    if (hi.getAttribute("href") === want) { hi.style.opacity = "1"; return; }
+    if (hi.__loading === want) return;
+    hi.__loading = want;
+    const im = new Image();
+    im.onload = () => {
+      if (hi.__loading !== want || !hi.isConnected) return;
+      hi.__loading = null;
+      // the old season fades out first, so the new one does not snap in under the eye
+      const swap = () => { hi.setAttribute("href", want); terrainDetail(); };
+      if (hi.getAttribute("href")) setTimeout(swap, 500); else swap();
+    };
+    im.src = want;
+  }
+
   // ---------- which painting of the map (S.MAP_ART, js/data/map.js) ----------
   const ART_KEY = "sowsam.mapArt";
-  // 4안 (ink and colour) by default; 2안 is the classic-game look, a choice in 시스템.
-  try { S.setMapArt(+localStorage.getItem(ART_KEY) === 2 ? 2 : 4); } catch (e) { S.setMapArt(4); }
+  // 4안 (ink and colour) by default; 5안 and 2안 (classic-game looks) are choices in 시스템.
+  try { const n = +localStorage.getItem(ART_KEY); S.setMapArt(n === 2 || n === 5 ? n : 4); } catch (e) { S.setMapArt(4); }
   UI.setMapArt = function (n) {
     S.setMapArt(n, state);
     try { localStorage.setItem(ART_KEY, String(S.MAP_ART)); } catch (e) { /* not kept */ }
@@ -246,7 +276,7 @@
     c1: [215, 157], c2: [215, 176], c3: [215, 176], c4: [215, 190], c5: [215, 189], palace: [220, 186],
     c1_ruin: [215, 157], c2_ruin: [215, 165], c3_ruin: [215, 164], c4_ruin: [215, 177], c5_ruin: [218, 189], palace_ruin: [215, 187],
   };
-  const art4 = () => S.MAP_ART === 4;
+  const art4 = () => S.MAP_ART === 4 || S.MAP_ART === 5; // 5안 lies on 4안's land and takes its icons, flags and names
   // A glyph drawn about its place at the icons' scale (UI.iconK).
   const scaleAt = (p, k = UI.iconK) => (k === 1 ? "" : ` transform="translate(${p.x} ${p.y}) scale(${k}) translate(${-p.x} ${-p.y})"`);
   // 세력 깃발 (4안): a flag on a corner of the building, its cloth dyed the
@@ -366,7 +396,8 @@
     if (map.dataset.base !== baseKey || !$("#cityLayer")) {
       const base = T
         ? `<rect class="sea" x="-2000" y="-2000" width="${T.w + 4000}" height="${T.h + 4000}"/>` +
-          `<image class="terrain-img" href="${img}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>`
+          `<image class="terrain-img" href="${img}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>` +
+          (T.hi ? `<image class="terrain-hi" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none" style="opacity:0"/>` : "")
         : `<rect class="sea" x="-2000" y="-2000" width="${S.MAP_SIZE.w + 4000}" height="${S.MAP_SIZE.h + 4000}"/>` +
           `<polygon class="land" points="${pts(M.land)}"/>` +
           M.islands.map((i) => `<polygon class="land" points="${pts(i)}"/>`).join("") +
@@ -400,6 +431,7 @@
       fade.addEventListener("transitionend", done);
       setTimeout(done, UI.SEASON_FADE_MS + 500); // in case the transition never ends (hidden tab)
     }
+    terrainDetail(); // the finer picture follows the season too
     // Province names at the centre of their cities; some where the user set
     // them for each painting: between cities, or moved from the centre.
     let svg = "";

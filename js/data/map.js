@@ -202,7 +202,7 @@
   // Each painting keeps its own places, set by hand in tools/map-editor.html
   // (?art=2, ?art=4); a place not set there is carried over (2안) or put at
   // its true latitude and longitude (4안).
-  S.placeXY = (id, lat, lon) => S.MAP_ART === 4 ? (ART4.pos[id] || S.geoXY(lat, lon))
+  S.placeXY = (id, lat, lon) => S.MAP_ART === 4 || S.MAP_ART === 5 ? (ART4.pos[id] || S.geoXY(lat, lon))
     : S.MAP_ART === 2 ? (ART2.pos[id] || S.artXY((S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon)))
     : (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
   // The fourth painting (map4) was drawn over the plain latitude-longitude
@@ -229,8 +229,20 @@
       louxian: [1562, 883], shangyu: [1576, 992], changyang: [1559, 439], liekou: [1805, 381],
     },
   };
+  // The fifth painting (map5), in the look of a classic strategy game, was
+  // drawn over the same sketch (tools/mapgen.js --geo --real), so the land
+  // lies where it does in 4안 and the places are 4안's. Each season comes in
+  // 2048 and 4096: the 2048 is shown (the user's choice: the larger loses the
+  // classic grain at the usual zoom), the 4096 over it once the map is
+  // zoomed in close (js/ui/map.js).
+  const ART5 = {
+    seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map5/terrain_${s}.jpg`),
+    hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map5/terrain_${s}_4096.jpg`),
+    mini: "assets/map5/mini.jpg",
+  };
   // The paintings, for the map editor: n -> { image, pos }.
-  S.artInfo = (n) => (n === 4 ? { image: ART4.seasons[1], pos: ART4.pos } : n === 2 ? { image: ART2.seasons[1], pos: ART2.pos } : null);
+  S.artInfo = (n) => (n === 4 ? { image: ART4.seasons[1], pos: ART4.pos } : n === 5 ? { image: ART5.seasons[1], pos: ART4.pos }
+    : n === 2 ? { image: ART2.seasons[1], pos: ART2.pos } : null);
 
   // ---------- the second painting (map2) ----------
   // The user is choosing between two paintings of the map. Places are set on
@@ -310,14 +322,16 @@
     }
     return [Math.round(x + wx / w), Math.round(y + wy / w)];
   };
-  // Show the map in painting n (1 or 2): the pictures and every place.
+  // Show the map in painting n (1, 2, 4 or 5): the pictures and every place.
+  // hi: the same seasons at twice the size, for a close zoom (or null).
   S.setMapArt = function (n, state) {
     const t = (S.MAP || (S.MAPS && S.MAPS.main) || {}).terrain;
     if (!t) return;
-    if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini };
-    S.MAP_ART = n === 2 || n === 4 ? n : 1;
-    Object.assign(t, S.MAP_ART === 2 ? { image: ART2.seasons[1], seasons: ART2.seasons, mini: ART2.mini }
-      : S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini } : t.art1);
+    if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini, hi: null };
+    S.MAP_ART = n === 2 || n === 4 || n === 5 ? n : 1;
+    Object.assign(t, S.MAP_ART === 2 ? { image: ART2.seasons[1], seasons: ART2.seasons, mini: ART2.mini, hi: null }
+      : S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: null }
+      : S.MAP_ART === 5 ? { image: ART5.seasons[1], seasons: ART5.seasons, mini: ART5.mini, hi: ART5.hi } : t.art1);
     if (!state) return;
     for (const c of Object.values(state.cities)) { const m = S.MAP.cities[c.id]; [c.x, c.y] = S.placeXY(c.id, m[3], m[4]); }
     for (const f of Object.values(state.forts || {})) [f.x, f.y] = S.placeXY(f.id, f.lat, f.lon);
