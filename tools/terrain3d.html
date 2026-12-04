@@ -41,7 +41,7 @@
 <div id="panel">
   <h1>3D 지형 시험</h1>
   <label>높이 과장 <span class="val" id="exVal"></span></label>
-  <input type="range" id="ex" min="1" max="40" step="1" value="12">
+  <input type="range" id="ex" min="1" max="60" step="1" value="40">
   <label>지도 그림</label>
   <select id="skin">
     <option value="spring">수묵 지도 · 봄</option>
@@ -56,8 +56,8 @@
   <input type="range" id="shade" min="0" max="100" step="5" value="60">
   <div class="row"><input type="checkbox" id="names" checked><label for="names">성 이름</label></div>
   <div class="row"><input type="checkbox" id="water" checked><label for="water">바다 수면</label></div>
-  <p class="hint">왼쪽 끌기: 돌리기 · 오른쪽 끌기: 옮기기 · 휠: 확대<br>
-    높이는 NOAA ETOPO5 실제 고도(약 9km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 12배로 키웠습니다.</p>
+  <p class="hint">끌기 · WASD · 방향키: 옮기기<br>휠 · +/−: 확대 (가까이 갈수록 남쪽에서 북쪽을 비스듬히 봅니다)<br>
+    북쪽은 늘 위입니다. 높이는 NOAA ETOPO5 실제 고도(약 9km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 40배로 키웠습니다.</p>
 </div>
 <div id="status">불러오는 중… (three.js를 인터넷에서 받는 중)</div>
 <script>
@@ -71,7 +71,6 @@
 
 <script type="module">
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 const $ = (id) => document.getElementById(id);
@@ -99,11 +98,6 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xcfd8dc);
 scene.fog = new THREE.Fog(0xcfd8dc, 1800, 4200);
 const camera = new THREE.PerspectiveCamera(40, 1, 5, 10000);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.maxPolarAngle = Math.PI * 0.47;
-controls.minDistance = 60;
-controls.maxDistance = 3200;
 
 const hemi = new THREE.HemisphereLight(0xffffff, 0x8a7a60, 1);
 const sun = new THREE.DirectionalLight(0xffffff, 1);
@@ -194,8 +188,9 @@ for (const [id, c] of Object.entries(S.MAPS.main.cities)) {
 }
 
 // ---------- controls ----------
+let EX = 40; // the height exaggeration now shown
 function setEx() {
-  const ex = +$("ex").value;
+  const ex = (EX = +$("ex").value);
   $("exVal").textContent = ex + "배";
   applyHeights(ex);
   for (const o of cityLabels) o.position.y = (heightAtPx(o.userData.px, o.userData.py) / M_PER_UNIT) * ex + 2;
@@ -233,26 +228,140 @@ function resize() {
 }
 window.addEventListener("resize", resize);
 
+// ---------- the camera, as in a strategy game ----------
+// North stays up and the camera never turns. It only slides over the land and
+// zooms; how steeply it looks down follows the zoom: from high up nearly
+// straight down, close in a low view from the south looking north.
+const MIN_D = 40, MAX_D = 3000; // distance from the camera to the spot it looks at
+const view = { x: 0, z: 0, y: 0, d: 700, goal: 700, anchor: null };
+const pitchOf = (d) => { // degrees above the horizon
+  const t = Math.min(1, Math.max(0, (d - MIN_D) / (MAX_D - MIN_D)));
+  return THREE.MathUtils.degToRad(26 + 58 * Math.pow(t, 0.55));
+};
+const groundY = (x, z) => (heightAtPx(x + PIC / 2, z + PIC / 2) / M_PER_UNIT) * EX;
+const clampD = (d) => Math.min(MAX_D, Math.max(MIN_D, d));
+function placeCamera() {
+  view.x = Math.min(PIC / 2, Math.max(-PIC / 2, view.x));
+  view.z = Math.min(PIC / 2, Math.max(-PIC / 2, view.z));
+  const p = pitchOf(view.d);
+  camera.position.set(view.x, view.y + view.d * Math.sin(p), view.z + view.d * Math.cos(p));
+  camera.position.y = Math.max(camera.position.y, groundY(camera.position.x, camera.position.z) + 4); // never inside a hill
+  camera.lookAt(view.x, view.y, view.z);
+  camera.near = Math.max(0.5, view.d / 60);
+  camera.far = view.d * 6 + 3000;
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  scene.fog.near = view.d * 1.4 + 150; // close in, the far land fades as a horizon
+  scene.fog.far = view.d * 4 + 1200;
+}
+// The point of the level ground (height y) under a spot of the screen.
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), level = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function groundAt(cx, cy, y) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  level.constant = -y;
+  return ray.ray.intersectPlane(level, new THREE.Vector3());
+}
+
+// Dragging holds the ground under the pointer; two fingers pinch to zoom.
+const el = renderer.domElement;
+el.style.touchAction = "none";
+const pointers = new Map();
+let grab = null, pinch = null;
+function startGesture() {
+  const ps = [...pointers.values()];
+  grab = pinch = null;
+  if (ps.length === 1) grab = { y: view.y, at: groundAt(ps[0].x, ps[0].y, view.y) };
+  else if (ps.length === 2) pinch = { gap: Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y), d: view.d };
+}
+el.addEventListener("pointerdown", (e) => {
+  el.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  startGesture();
+});
+el.addEventListener("pointermove", (e) => {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (grab && grab.at) {
+    const p = groundAt(e.clientX, e.clientY, grab.y);
+    if (p) { view.x += grab.at.x - p.x; view.z += grab.at.z - p.z; placeCamera(); dirty = true; }
+  } else if (pinch) {
+    const [a, b] = [...pointers.values()];
+    view.goal = view.d = clampD((pinch.d * pinch.gap) / Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)));
+    view.anchor = null;
+    placeCamera();
+    dirty = true;
+  }
+});
+for (const ev of ["pointerup", "pointercancel"]) el.addEventListener(ev, (e) => { pointers.delete(e.pointerId); startGesture(); });
+el.addEventListener("contextmenu", (e) => e.preventDefault());
+// The wheel zooms in towards the pointer, and out from the middle.
+el.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  view.goal = clampD(view.goal * Math.exp(e.deltaY * 0.0012));
+  view.anchor = view.goal < view.d ? { x: e.clientX, y: e.clientY } : null;
+}, { passive: false });
+const keys = new Set();
+window.addEventListener("keydown", (e) => {
+  if (e.target.closest("input, select")) return;
+  if (e.key === "+" || e.key === "=" || e.key === "PageUp") { view.goal = clampD(view.goal / 1.4); view.anchor = null; return; }
+  if (e.key === "-" || e.key === "_" || e.key === "PageDown") { view.goal = clampD(view.goal * 1.4); view.anchor = null; return; }
+  const k = { w: "n", arrowup: "n", s: "s", arrowdown: "s", a: "w", arrowleft: "w", d: "e", arrowright: "e" }[e.key.toLowerCase()];
+  if (k) { keys.add(k); e.preventDefault(); }
+});
+window.addEventListener("keyup", (e) => {
+  const k = { w: "n", arrowup: "n", s: "s", arrowdown: "s", a: "w", arrowleft: "w", d: "e", arrowright: "e" }[e.key.toLowerCase()];
+  if (k) keys.delete(k);
+});
+window.addEventListener("blur", () => keys.clear());
+
+// Each frame: keys slide the view, the zoom eases to its goal, and the spot
+// looked at rises and falls gently with the land under it.
+let last = performance.now();
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  let moved = false;
+  if (keys.size) {
+    const v = view.d * 0.9 * dt;
+    view.x += ((keys.has("e") ? 1 : 0) - (keys.has("w") ? 1 : 0)) * v;
+    view.z += ((keys.has("s") ? 1 : 0) - (keys.has("n") ? 1 : 0)) * v;
+    moved = true;
+  }
+  if (Math.abs(view.goal - view.d) > 0.05) {
+    const a = view.anchor && groundAt(view.anchor.x, view.anchor.y, view.y);
+    view.d += (view.goal - view.d) * Math.min(1, dt * 12);
+    if (Math.abs(view.goal - view.d) <= 0.05) view.d = view.goal;
+    placeCamera();
+    const b = a && groundAt(view.anchor.x, view.anchor.y, view.y);
+    if (a && b) { view.x += a.x - b.x; view.z += a.z - b.z; }
+    moved = true;
+  }
+  const gy = groundY(view.x, view.z);
+  if (Math.abs(gy - view.y) > 0.05 && !grab) { view.y += (gy - view.y) * Math.min(1, dt * 6); moved = true; }
+  if (moved) { placeCamera(); dirty = true; }
+}
+
 // Start over 낙양, looking north across the 황하 to 태항산.
 {
   const c = S.MAPS.main.cities.henan;
   const [px, py] = art.pos.henan || S.geoXY(c[3], c[4]);
-  const [x, z] = toWorld(px, py);
-  controls.target.set(x, 0, z - 40);
-  camera.position.set(x - 60, 420, z + 520);
+  [view.x, view.z] = toWorld(px, py);
 }
 // Drawn only when something moves or changes: an idle page costs nothing.
 let dirty = true;
 const redraw = () => { dirty = true; };
-controls.addEventListener("change", redraw);
 for (const id of ["ex", "sun", "shade", "skin", "names", "water"]) $(id).addEventListener("input", redraw), $(id).addEventListener("change", redraw);
 window.addEventListener("resize", redraw);
 resize();
 setEx();
+view.y = groundY(view.x, view.z);
+placeCamera();
 step("지형");
 setSun();
-renderer.setAnimationLoop(() => {
-  controls.update(); // eases the last drag out (fires "change")
+renderer.setAnimationLoop((now) => {
+  tick(now);
   if (!dirty) return;
   dirty = false;
   renderer.render(scene, camera);
