@@ -38,53 +38,12 @@ const FORDS = [
 // Cell flags.
 const F = { LAND: 1, YELLOW: 2, YANGZI: 4, MINOR: 8, FORD: 16, LAKE: 32 };
 const YANGZI_GORGE_LON = 111.3; // above 이릉 the 장강 is crossed like a lesser river
-// Real heights: NOAA ETOPO5 (public domain, 5 arc-minutes, 4320x2160 big-endian
-// int16 metres from 90°N, 0°E). Kept in resources/ (not committed). Only the
-// heights come from it: coast, lakes and rivers stay our own drawn Han-era ones.
-// Or (preferred, when on disk) NOAA ETOPO 2022 at 60 arc-seconds (about
-// 1.8 km), the game's box cut out as ESRI ASCII (the URL is in
-// tools/terrain3d-data.js): ETOPO5 has false ridges in China, such as a
-// 600-900 m stripe on the plain north of 낙양.
-const DEM_DIR = path.join(__dirname, "..", "resources", "dem");
-const DEM_FILE = process.env.DEM || [path.join(DEM_DIR, "etopo2022_60s.asc"), path.join(DEM_DIR, "ETOPO5.DAT")].find((f) => fs.existsSync(f)) || path.join(DEM_DIR, "ETOPO5.DAT");
-function loadAsc(file) { // ESRI ASCII grid, rows from the north, cell centres
-  const text = fs.readFileSync(file, "latin1"), head = {};
-  let at = 0;
-  for (let k = 0; k < 6; k++) {
-    const end = text.indexOf("\n", at);
-    const [key, val] = text.slice(at, end).trim().split(/\s+/);
-    head[key.toLowerCase()] = +val;
-    at = end + 1;
-  }
-  const W = head.ncols, R = head.nrows, cell = head.cellsize, lonW = head.xllcenter, latN = head.yllcenter + (R - 1) * cell;
-  const z = new Float32Array(W * R);
-  for (let k = 0, i = at; k < z.length; k++) {
-    while (text.charCodeAt(i) <= 32) i++;
-    let j = i;
-    while (j < text.length && text.charCodeAt(j) > 32) j++;
-    z[k] = +text.slice(i, j);
-    i = j;
-  }
-  const raw = (r, c) => z[Math.min(R - 1, Math.max(0, r)) * W + Math.min(W - 1, Math.max(0, c))];
-  return (la, lo) => { // bilinear, metres
-    const y = (latN - la) / cell, x = (lo - lonW) / cell;
-    const r = Math.floor(y), c = Math.floor(x), fy = y - r, fx = x - c;
-    return (raw(r, c) * (1 - fx) + raw(r, c + 1) * fx) * (1 - fy) + (raw(r + 1, c) * (1 - fx) + raw(r + 1, c + 1) * fx) * fy;
-  };
-}
-const FINE_DEM = /\.asc$/i.test(DEM_FILE);
+// Real heights (tools/dem.js): NOAA ETOPO 2022 when on disk, else ETOPO5. Only the
+// heights come from them: coast, lakes and rivers stay our own drawn Han-era ones.
+const DEM = require("./dem.js");
+const DEM_FILE = DEM.file, FINE_DEM = DEM.fine;
 HEIGHT_X = +(process.env.HEIGHT_X || (FINE_DEM ? 1.5 : 2));
-function loadDem() {
-  if (!fs.existsSync(DEM_FILE)) return null;
-  if (/\.asc$/i.test(DEM_FILE)) return loadAsc(DEM_FILE);
-  const b = fs.readFileSync(DEM_FILE);
-  const raw = (r, c) => b.readInt16BE((Math.min(2159, Math.max(0, r)) * 4320 + ((c % 4320) + 4320) % 4320) * 2);
-  return (la, lo) => { // bilinear, metres
-    const y = (90 - la) * 12, x = (((lo % 360) + 360) % 360) * 12;
-    const r = Math.floor(y), c = Math.floor(x), fy = y - r, fx = x - c;
-    return (raw(r, c) * (1 - fx) + raw(r, c + 1) * fx) * (1 - fy) + (raw(r + 1, c) * (1 - fx) + raw(r + 1, c + 1) * fx) * fy;
-  };
-}
+const loadDem = DEM.load;
 
 module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, LAKES, S, M, out }) {
   const t0 = Date.now();

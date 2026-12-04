@@ -10,6 +10,7 @@
 //   --control: bare shapes for ControlNet (coast, river banks, lakes, crests)
 //   --size=4096: the ink map drawn larger (2048 by default)
 //   --geo: true latitude and longitude, the cities at their true places
+//   --real: (with --geo --ink) mountains from the real heights (tools/dem.js)
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const { execFileSync } = require("child_process");
 for (const f of ["data/map.js"]) vm.runInThisContext(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), { filename: f });
@@ -30,8 +31,18 @@ const geoXY = (la, lo) => {
   const top = (2048 - (GEO_BOX.lat1 - GEO_BOX.lat0) * sy) / 2;
   return [(lo - GEO_BOX.lon0) * sx, top + (GEO_BOX.lat1 - la) * sy];
 };
+// and back: a point of the 2048 picture to [lat, lon]
+const geoLL = (x, y) => {
+  const sx = 2048 / (GEO_BOX.lon1 - GEO_BOX.lon0), sy = sx / Math.cos((32 * Math.PI) / 180);
+  const top = (2048 - (GEO_BOX.lat1 - GEO_BOX.lat0) * sy) / 2;
+  return [GEO_BOX.lat1 - (y - top) / sy, GEO_BOX.lon0 + x / sx];
+};
 const P = (la, lo) => { const [x, y] = GEO ? geoXY(la, lo) : S.project(la, lo); return [x / K, y / K]; };
 // Where a city is drawn (2048 px): its true place, or the game's.
+// --real (with --geo): the ink map draws its mountains from the real heights
+// (tools/dem.js) that the road grid uses, not from the ranges listed below.
+const REAL = process.argv.includes("--real") ? (GEO ? require("./dem.js").load() : null) : null;
+if (process.argv.includes("--real") && !REAL) throw new Error("--real needs --geo and a height file in resources/dem (tools/dem.js)");
 const placeOf = (id, m) => (GEO ? geoXY(m[3], m[4]) : S.placeXY(id, m[3], m[4]));
 
 // ---------- noise ----------
@@ -224,7 +235,7 @@ if (process.argv.includes("--grid")) {
 }
 // Ink and wash instead (tools/mapgen-ink.js).
 if (process.argv.includes("--ink")) {
-  require("./mapgen-ink.js")({ W, H, P, land, h, dry, riversLL, LAKES, fbm, season, withPlaces, S, M, out, placeOf, lineOnly: process.argv.includes("--lines"), control: process.argv.includes("--control"), size: +((process.argv.find((x) => x.startsWith("--size=")) || "=2048").split("=")[1]) });
+  require("./mapgen-ink.js")({ W, H, P, land, h, dry, riversLL, LAKES, fbm, season, withPlaces, S, M, out, placeOf, real: REAL, geoLL, lineOnly: process.argv.includes("--lines"), control: process.argv.includes("--control"), size: +((process.argv.find((x) => x.startsWith("--size=")) || "=2048").split("=")[1]) });
   process.exit(0);
 }
 // ---------- colour ----------
