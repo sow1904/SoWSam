@@ -59,7 +59,15 @@
   <p class="hint">왼쪽 끌기: 돌리기 · 오른쪽 끌기: 옮기기 · 휠: 확대<br>
     높이는 NOAA ETOPO5 실제 고도(약 9km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 12배로 키웠습니다.</p>
 </div>
-<div id="status">불러오는 중…</div>
+<div id="status">불러오는 중… (three.js를 인터넷에서 받는 중)</div>
+<script>
+  // Opened as a file (double-click), the browser will not let the page read
+  // its heights and pictures: say so instead of waiting for ever.
+  if (location.protocol === "file:") document.getElementById("status").innerHTML =
+    "파일로 직접 열어서 높이 자료와 그림을 읽을 수 없습니다. 미리보기 서버로 여세요: <b>http://localhost:5175/tools/terrain3d.html</b>";
+  // A module that never arrives (no internet, the CDN blocked) leaves this.
+  setTimeout(() => { const s = document.getElementById("status"); if (s.textContent.startsWith("불러오는 중")) s.textContent += " · 10초가 지났습니다. 인터넷 연결이나 jsdelivr.net 접속을 확인해 주세요."; }, 10000);
+</script>
 
 <script type="module">
 import * as THREE from "three";
@@ -67,6 +75,12 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 const $ = (id) => document.getElementById(id);
+// Each step's time in the corner, so a slow one shows itself.
+const T0 = 0, steps = []; // from the moment the page was opened
+const step = (what) => { steps.push(`${what} ${Math.round(performance.now() - T0)}ms`); $("status").textContent = steps.join(" · "); };
+window.addEventListener("error", (e) => { $("status").textContent = "오류: " + e.message; });
+window.addEventListener("unhandledrejection", (e) => { $("status").textContent = "오류: " + (e.reason && e.reason.message || e.reason); });
+step("three.js");
 const N = 512, PIC = 2048; // heights grid, painting size (tools/terrain3d-data.js)
 const M_PER_UNIT = 1520; // a picture pixel is about 1.52 km (33° of longitude over 2048 at 32°N)
 
@@ -99,7 +113,10 @@ scene.add(hemi, sun, sun.target);
 const toWorld = (px, py) => [px - PIC / 2, py - PIC / 2];
 
 // ---------- heights ----------
-const buf = await (await fetch("terrain3d/heights.bin")).arrayBuffer();
+const res = await fetch("terrain3d/heights.bin");
+if (!res.ok) throw new Error("terrain3d/heights.bin을 받지 못했습니다 (" + res.status + "). node tools/terrain3d-data.js 로 만드세요.");
+const buf = await res.arrayBuffer();
+step("높이");
 const H = new Int16Array(buf);
 const landH = (i) => Math.max(0, H[i]); // the sea stays flat, as painted
 function heightAtPx(px, py) { // bilinear, metres
@@ -182,6 +199,7 @@ function setEx() {
   $("exVal").textContent = ex + "배";
   applyHeights(ex);
   for (const o of cityLabels) o.position.y = (heightAtPx(o.userData.px, o.userData.py) / M_PER_UNIT) * ex + 2;
+  dirty = true;
 }
 function setSun() {
   const a = (+$("sun").value * Math.PI) / 180, s = +$("shade").value / 100;
@@ -191,10 +209,12 @@ function setSun() {
   sun.position.set(Math.sin(a) * 1000, 700, -Math.cos(a) * 1000);
   sun.intensity = 0.4 + s * 2.2;
   hemi.intensity = 1.6 - s * 1.1;
+  dirty = true;
 }
 async function setSkin() {
   mat.map = await skin($("skin").value);
   mat.needsUpdate = true;
+  dirty = true;
 }
 let pending = 0;
 $("ex").addEventListener("input", () => { cancelAnimationFrame(pending); pending = requestAnimationFrame(setEx); });
@@ -221,16 +241,26 @@ window.addEventListener("resize", resize);
   controls.target.set(x, 0, z - 40);
   camera.position.set(x - 60, 420, z + 520);
 }
+// Drawn only when something moves or changes: an idle page costs nothing.
+let dirty = true;
+const redraw = () => { dirty = true; };
+controls.addEventListener("change", redraw);
+for (const id of ["ex", "sun", "shade", "skin", "names", "water"]) $(id).addEventListener("input", redraw), $(id).addEventListener("change", redraw);
+window.addEventListener("resize", redraw);
 resize();
 setEx();
+step("지형");
 setSun();
-await setSkin();
-$("status").textContent = "격자 512×512 · 그림 2048×2048";
 renderer.setAnimationLoop(() => {
-  controls.update();
+  controls.update(); // eases the last drag out (fires "change")
+  if (!dirty) return;
+  dirty = false;
   renderer.render(scene, camera);
   labels.render(scene, camera);
 });
+// The painting comes in when it has loaded; the land shows meanwhile.
+mat.map = relief;
+setSkin().then(() => { redraw(); step("그림"); }, (e) => { $("status").textContent = "그림을 받지 못했습니다: " + e; });
 </script>
 </body>
 </html>
