@@ -41,7 +41,7 @@
 <div id="panel">
   <h1>3D 지형 시험</h1>
   <label>높이 과장 <span class="val" id="exVal"></span></label>
-  <input type="range" id="ex" min="1" max="60" step="1" value="40">
+  <input type="range" id="ex" min="1" max="60" step="1" value="25">
   <label>지도 그림</label>
   <select id="skin">
     <option value="spring">수묵 지도 · 봄</option>
@@ -57,7 +57,7 @@
   <div class="row"><input type="checkbox" id="names" checked><label for="names">성 이름</label></div>
   <div class="row"><input type="checkbox" id="water" checked><label for="water">바다 수면</label></div>
   <p class="hint">끌기 · WASD · 방향키: 옮기기<br>휠 · +/−: 확대 (가까이 갈수록 남쪽에서 북쪽을 비스듬히 봅니다)<br>
-    북쪽은 늘 위입니다. 높이는 NOAA ETOPO 2022 실제 고도(약 3km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 40배로 키웠습니다.</p>
+    북쪽은 늘 위입니다. 높이는 NOAA ETOPO 2022 실제 고도(약 3km 간격)입니다. 넓은 땅이라 실제 비율(1배)로는 거의 평평해서 기본 25배로 키웠습니다.</p>
 </div>
 <div id="status">불러오는 중… (three.js를 인터넷에서 받는 중)</div>
 <script>
@@ -188,7 +188,7 @@ for (const [id, c] of Object.entries(S.MAPS.main.cities)) {
 }
 
 // ---------- controls ----------
-let EX = 40; // the height exaggeration now shown
+let EX = 25; // the height exaggeration now shown
 function setEx() {
   const ex = (EX = +$("ex").value);
   $("exVal").textContent = ex + "배";
