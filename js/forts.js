@@ -84,6 +84,12 @@
       yangping: ["양평관", "pass", "hanyang", "hanzhong", "hanzhong", 33.15, 106.55, true], // 면현 옛 성 서쪽: 기산도가 한중으로 들고, 금우도가 가맹관으로 갈라지는 곳
       jiameng: ["가맹관", "pass", "hanzhong", "guanghan", "guanghan", 32.3, 105.8, true],
       jiange: ["검각", "pass", "hanzhong", "guanghan", "guanghan", 32.0, 105.5, false],
+      // Passes the user first placed as 거점 in the grid editor (js/data/grid-fix.js),
+      // made real passes as 동관 (the user's request, 2026-12-05).
+      mugwan: ["무관", "pass", "jingzhao", "nanyang", "jingzhao", 33.28, 111.09, true], // 관중 4대 관문: 장안에서 상락을 지나 남양으로
+      igwolgwan: ["이궐관", "pass", "henan", ["yingchuan", "nanyang"], "henan", 34.36, 112.47, true], // 낙양 남쪽, 184년 팔관의 하나
+      hogwan: ["호관", "pass", "shangdang", "weijun", "shangdang", 36.6, 113.64, true], // 상당군 호관현: 상당에서 태항산을 넘어 업으로
+      myeonjukgwan: ["면죽관", "pass", "guanghan", "shujun", "guanghan", 31.75, 104.21, true], // 성도평원 들머리 (면죽, 263년 제갈첨)
       yiling: ["이릉", "fort", "badong", "nanjun", "nanjun", 30.7, 111.3, true], // 삼협이 끝나는 곳
       yijing: ["역경", "fort", "zhuo", "hejian", "hejian", 38.95, 116.05, false],
       hefei: ["합비", "fort", "jiujiang", "lujiang", "jiujiang", 31.86, 117.27, true],
@@ -159,6 +165,8 @@
       if (!sites[id] && state.forts[id].kind === "port") { delete state.forts[id]; state.fortVer = (state.fortVer || 0) + 1; }
     }
     for (const [id, site] of Object.entries(sites)) {
+      // (a camp pitched on a 거점 that has since become a stronghold gives way to it)
+      if (state.forts[id] && state.forts[id].kind === "camp" && site[1] !== "camp") delete state.forts[id];
       if (state.forts[id]) { Object.assign(state.forts[id], { road: S.siteRoad(site), name: site[0], way: !!site[8] }); continue; }
       stockPort(state, state.forts[id] = newFort(state, id, site));
       state.fortVer = (state.fortVer || 0) + 1;
