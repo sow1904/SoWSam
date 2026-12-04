@@ -213,6 +213,7 @@
   };
   const ART4 = {
     seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}.jpg`),
+    hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}_4096.jpg`), // for a close zoom, as 5안
     mini: "assets/map4/mini.jpg",
     // places moved by hand from their true latitude and longitude (tools/map-editor.html?art=4)
     pos: {
@@ -250,7 +251,7 @@
     if (!t) return;
     if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini, hi: null };
     S.MAP_ART = n === 4 || n === 5 ? n : 1;
-    Object.assign(t, S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: null }
+    Object.assign(t, S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: ART4.hi }
       : S.MAP_ART === 5 ? { image: ART5.seasons[1], seasons: ART5.seasons, mini: ART5.mini, hi: ART5.hi } : t.art1);
     if (!state) return;
     for (const c of Object.values(state.cities)) { const m = S.MAP.cities[c.id]; [c.x, c.y] = S.placeXY(c.id, m[3], m[4]); }

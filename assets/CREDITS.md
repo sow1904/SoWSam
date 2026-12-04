@@ -19,7 +19,7 @@
 
 ## Fourth terrain maps and icons (`assets/map4/`)
 
-- Made by the game's author with Gemini over the plain latitude-longitude sketch of `tools/mapgen.js --geo`, in ink and colour: one map for each season, a small map, and a sheet of city and stronghold icons in the same style. Saved as JPEG from the original 2048 x 2048 PNGs (`resources/map4/`, kept out of the repository; the generator's corner mark taken out in `resources/clean4/`); icons cut from `resources/map4_assets.png` by `tools/cut_assets4.py` into `assets/map4/icons/`.
+- Made by the game's author with Gemini over the plain latitude-longitude sketch of `tools/mapgen.js --geo`, in ink and colour: one map for each season, a small map, and a sheet of city and stronghold icons in the same style. Saved as JPEG from the original 2048 x 2048 PNGs (`resources/map4/`, kept out of the repository; the generator's corner mark taken out in `resources/clean4/`); icons cut from `resources/map4_assets.png` by `tools/cut_assets4.py` into `assets/map4/icons/`. The author later drew each season again at 4096 x 4096 (`terrain_<season>_4096.jpg`, from `resources/map4/map4_<season>_4096.png`), shown when the map is zoomed in close.
 
 ## Fifth terrain maps (`assets/map5/`)
 

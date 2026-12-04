@@ -111,7 +111,7 @@
   }
 
   // ---------- the finer picture for a close zoom ----------
-  // A painting with a 4096 copy (T.hi, 5안) shows it over the 2048 once the
+  // A painting with a 4096 copy (T.hi: 4안 and 5안) shows it over the 2048 once the
   // map is zoomed in this close (screen pixels per map pixel), and lets it go
   // a little below, so it does not flicker at the edge. The 4096 is fetched
   // only when first wanted and shown, fading in, once it has come.
