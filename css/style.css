@@ -296,6 +296,16 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 #map.terrain .road.hl { stroke-width: calc(3.5px * var(--k, 1)); stroke-dasharray: none; }
 /* 거점 (js/gridgame.js): small points on the roads */
 .site-dot { fill: var(--road); opacity: 0.8; }
+.site-pt { cursor: pointer; }
+.site-hit { fill: transparent; r: calc(9px * var(--k, 1)); }
+.site-pt:hover .site-dot, .site-pt.sel .site-dot { fill: #ffcf5a; opacity: 1; }
+/* Arrows from the place picked to the places next to it on the roads. */
+.nb-arrow, .nb-arrow-target, .nb-arrow-sea { fill: none; stroke: #ffcf5a; stroke-width: calc(2.6px * var(--k, 1)); stroke-linecap: round; opacity: 0.95; pointer-events: none; filter: drop-shadow(0 0 calc(1.5px * var(--k, 1)) rgba(0, 0, 0, 0.7)); }
+.nb-arrow-target { stroke: #ff6a4d; }
+.nb-arrow-sea { stroke: #9fdcff; stroke-dasharray: calc(5px * var(--k, 1)) calc(4px * var(--k, 1)); }
+.nb-head path { fill: #ffcf5a; }
+.nb-head-target path { fill: #ff6a4d; }
+.nb-head-sea path { fill: #9fdcff; }
 #map.terrain .site-dot { fill: rgba(225, 215, 190, 0.9); stroke: rgba(60, 45, 30, 0.6); stroke-width: calc(1px * var(--k, 1)); r: calc(3px * var(--k, 1)); }
 #map.terrain .mroute { stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(2px * var(--k, 1)) calc(5px * var(--k, 1)); }
 #map.terrain .mroute.threat { stroke-width: calc(3px * var(--k, 1)); }

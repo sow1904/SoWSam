@@ -419,28 +419,23 @@
     UI.setHTML($("#provLayer"), svg);
     renderMini();
 
-    svg = "";
-    const drawn = new Set();
-    const siteIds = S.siteIds ? S.siteIds() : [];
-    for (const a of Object.keys(state.cities).concat(Object.keys(state.forts || {}), siteIds)) {
-      for (const b of S.links(state, a)) {
-        const k = S.roadKey(a, b);
-        if (drawn.has(k)) continue;
-        drawn.add(k);
-        if (S.isPortLink(a, b)) continue; // the waters between ports are not drawn (the user's choice)
-        const A = S.place(state, a), B = S.place(state, b);
-        const hl = sel && (a === sel.id || b === sel.id) ? " hl" : "";
-        const sea = S.isSea(a, b) ? " sea-road" : "";
-        // A road of the terrain grid follows its line (js/gridgame.js).
-        const line = S.MAP.grid && S.MAP.grid.links[k] ? S.roadLine(state, a, b) : null;
-        svg += line ? `<polyline class="road${hl}${sea}" points="${line.map((p) => p.join(",")).join(" ")}"/>`
-          : `<line class="road${hl}${sea}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+    // The roads are not drawn (the user's choice): the place picked shows
+    // arrows to the places next to it on the roads.
+    svg = `<defs>` + ["", "-target", "-sea"].map((v) => `<marker id="nbHead${v}" class="nb-head${v}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 L2.5,5 Z"/></marker>`).join("") + `</defs>`;
+    if (sel) {
+      for (const b of S.links(state, sel.id)) {
+        if (S.isPortLink(sel.id, b)) continue; // the waters between ports (the user's choice)
+        const d = neighbourArrow(sel.id, b);
+        if (!d) continue;
+        const v = targets.has(b) ? "-target" : S.isSea(sel.id, b) ? "-sea" : "";
+        svg += `<path class="nb-arrow${v}" d="${d}" marker-end="url(#nbHead${v})"/>`;
       }
     }
-    // 거점: small points on the roads, named on hover.
-    for (const id of siteIds) {
+    // 거점: small points on the roads, named on hover; picking one shows its roads.
+    for (const id of S.siteIds ? S.siteIds() : []) {
       const n = S.siteNode(id);
-      svg += `<circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"><title>${n.name}</title></circle>`;
+      svg += `<g class="site-pt${id === UI.selected ? " sel" : ""}" data-city="${id}"><title>${n.name}</title>` +
+        `<circle class="site-hit" cx="${n.x}" cy="${n.y}" r="9"/><circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"/></g>`;
     }
     UI.setHTML($("#roadLayer"), svg);
 
@@ -476,6 +471,74 @@
     UI.renderMarches();
     if (!(drag && UI.dragged)) applyView();
   };
+
+  // How far from a place's centre an arrow starts or ends: clear of its icon.
+  function clearance(id) {
+    if (state.cities[id]) return 20 * UI.cityK;
+    const f = state.forts && state.forts[id];
+    if (f) return (f.kind === "pass" && f.built ? (art4() ? 18 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
+    return 6 * UI.iconK;
+  }
+  // The arrow from a place to one next to it: the road's line, its small
+  // bends taken out and drawn as one smooth curve, kept clear of both ends.
+  // A straight road gets a slight bow, so it reads as an arrow and two
+  // arrows on one line part.
+  function neighbourArrow(a, b) {
+    const A = S.place(state, a), B = S.place(state, b);
+    if (!A || !B) return null;
+    const grid = S.MAP.grid && S.MAP.grid.links[S.roadKey(a, b)];
+    let pts = grid ? S.roadLine(state, a, b) : [[A.x, A.y], [B.x, B.y]];
+    const len = Math.hypot(B.x - A.x, B.y - A.y);
+    if (len < 1) return null;
+    pts = simplify(pts, Math.max(4, len * 0.06));
+    if (pts.length === 2) {
+      const [x0, y0] = pts[0], [x1, y1] = pts[1], bow = 0.12;
+      pts = [pts[0], [(x0 + x1) / 2 - (y1 - y0) * bow, (y0 + y1) / 2 + (x1 - x0) * bow], pts[1]];
+    }
+    pts = trim(pts, clearance(a), clearance(b) + 3 * UI.iconK);
+    if (!pts) return null;
+    // Catmull-Rom through the points, as cubic Béziers.
+    const P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
+    let d = `M${r1(pts[0][0])},${r1(pts[0][1])}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [p0, p1, p2, p3] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
+      d += ` C${r1(p1[0] + (p2[0] - p0[0]) / 6)},${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)},${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])},${r1(p2[1])}`;
+    }
+    return d;
+  }
+  const r1 = (v) => Math.round(v * 10) / 10;
+  // Douglas-Peucker: drop the bends smaller than tol.
+  function simplify(pts, tol) {
+    if (pts.length < 3) return pts;
+    const [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1];
+    const L = Math.hypot(x1 - x0, y1 - y0) || 1;
+    let far = 0, at = 0;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const d = Math.abs((x1 - x0) * (y0 - pts[i][1]) - (x0 - pts[i][0]) * (y1 - y0)) / L;
+      if (d > far) { far = d; at = i; }
+    }
+    if (far <= tol) return [pts[0], pts[pts.length - 1]];
+    return simplify(pts.slice(0, at + 1), tol).slice(0, -1).concat(simplify(pts.slice(at), tol));
+  }
+  // The line with a length cut off each end (less when the line is short).
+  function trim(pts, c0, c1) {
+    const seg = [];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); total += d; }
+    if (total < 1) return null;
+    if (c0 + c1 > total * 0.7) { const f = (total * 0.7) / (c0 + c1); c0 *= f; c1 *= f; }
+    const at = (want) => {
+      for (let i = 1; i < pts.length; i++) {
+        if (want <= seg[i - 1] || i === pts.length - 1) {
+          const g = seg[i - 1] ? Math.min(1, want / seg[i - 1]) : 0;
+          return { i, p: [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * g, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * g] };
+        }
+        want -= seg[i - 1];
+      }
+    };
+    const s = at(c0), e = at(total - c1);
+    return [s.p, ...pts.slice(s.i, e.i), e.p];
+  }
 
   // A stronghold on the map: a gatehouse for a pass, a walled square for a
   // fort. Unbuilt sites are drawn faintly.

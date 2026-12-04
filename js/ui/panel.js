@@ -196,7 +196,7 @@
     return `<h3>길로 이어진 곳</h3><div class="links">${S.links(state, p.id).map((n) => {
       const nc = S.place(state, n);
       // A 거점 of the terrain grid (js/gridgame.js) is only a point on the road for now.
-      if (S.isSite && S.isSite(n)) return `<button disabled title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
+      if (S.isSite && S.isSite(n)) return `<button data-action="select" data-city="${n}" title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
       return `<button data-action="select" data-city="${n}" style="border-left:4px solid ${UI.forceColor(nc.owner)}">${nc.name}${S.isFort(state, n) ? " (" + S.FORT_KINDS[nc.kind] + ")" : ""} ${UI.troopsText(nc, true)}</button>`;
     }).join("")}</div>`;
   }
@@ -317,6 +317,19 @@
       (own && c.unrest ? `<p class="bad">호족들이 둔전에 반발해 들고일어났습니다. 둔전이 멈추고 매달 치안이 떨어집니다. <button data-action="unrest">처리</button></p>` : "") +
       (UI.woeLine ? UI.woeLine(c) : "");
   }
+  // A 거점 of the terrain grid: for now only a point on the roads.
+  function siteSummary(n) {
+    const G = S.MAP.grid, home = S.countryOf(n.id);
+    const kind = { pass: "관문 터", fort: "요새 터" }[n.siteKind] || "거점";
+    const roads = (G.adj[n.id] || []).map((b) => {
+      const L = G.links[S.roadKey(n.id, b)], p = S.place(state, b);
+      return `<button data-action="select" data-city="${b}">${p ? p.name : b} ${L ? L.gameKm + "km" : ""}</button>`;
+    }).join("");
+    return `<h2>${n.name}<span class="badge">${kind}</span></h2>` +
+      `<div class="cinfo"><div>소속: ${home && state.cities[home] ? state.cities[home].name : "없음"}</div></div>` +
+      `<h3>이어진 길</h3><div class="links">${roads}</div>` +
+      `<p class="hint">길 위의 지점입니다. 지금은 누구의 것도 아니어서 어느 세력이든 지나갈 수 있습니다.</p>`;
+  }
   function fortSummary(f) {
     const ends = f.road.map((id) => state.cities[id].name);
     const between = ends.length > 2 ? `${ends[0]}에서 ${S.ro(ends.slice(1).join("·"))} 가는 길` : ends.length === 1 ? `${ends[0]} 곁` : `${ends.join("–")} 사이 길`;
@@ -375,6 +388,11 @@
         `무장마다 한 달에 한 번 명령할 수 있습니다. 시간은 「▶ 진행」이나 스페이스 바로 흐르게 합니다.</p>` +
         `<h3>내 도시</h3><div class="links">${UI.myCities()
           .map((c) => `<button data-action="select" data-city="${c.id}">${c.name} (${S.idle(state, c.id).length})</button>`).join("")}</div>`);
+      return;
+    }
+    if (S.isSite && S.isSite(UI.selected)) {
+      UI.setHTML(info, siteSummary(S.siteNode(UI.selected)));
+      win.classList.add("hidden");
       return;
     }
     const fort = S.isFort(state, UI.selected);

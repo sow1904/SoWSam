@@ -148,6 +148,8 @@
     UI.renderClock();
   };
   UI.openCity = function (id) {
+    // A 거점 has no window: picking it shows its roads and a line in the panel.
+    if (S.isSite && S.isSite(id)) { UI.selected = id; UI.winOpen = false; UI.renderAll(); return; }
     if (UI.selected !== id) UI.tab = "cmd";
     UI.selected = id;
     UI.winOpen = true;
