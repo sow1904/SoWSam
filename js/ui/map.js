@@ -162,6 +162,9 @@
   // (SoWSam.bat at the top of the game's folder serves it on localhost).
   if (location.protocol === "file:" && !UI.map3d) UI.map3d = { ready: false, error: "파일로 직접 열면 브라우저가 막습니다. SoWSam.bat로 여세요" };
   UI.setMap3d = function (on) {
+    // The other map opens over the land this one shows (the user's wish, 2026-12-05).
+    const was3d = UI.map3dOn(), keep = state && !UI.panorama
+      ? (was3d ? UI.map3d.center() : { x: view.x + view.w / 2, y: view.y + view.h / 2 }) : null;
     try { localStorage.setItem(MAP3D_KEY, on ? "1" : "0"); } catch (e) { /* not kept */ }
     if (UI.panorama) { // each map comes back from 전도 감상 first
       if (UI.map3d && UI.map3d.panorama) UI.map3d.panorama(false);
@@ -174,6 +177,10 @@
     const map = $("#map");
     if (map) map.dataset.base = "";
     if (state) UI.renderAll();
+    if (keep && UI.map3dOn() !== was3d) {
+      if (UI.map3dOn()) UI.map3d.lookAt(keep.x, keep.y, false);
+      else UI.centerOn(keep);
+    }
   };
 
   // ---------- the small map in the corner ----------

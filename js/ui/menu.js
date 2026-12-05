@@ -28,7 +28,7 @@
     return new Promise((ok) => {
       if (UI.map3d && (UI.map3d.ready || UI.map3d.error)) return ok();
       document.addEventListener("sowsam:map3d", ok, { once: true });
-      const el = document.querySelector('script[src$="map3d.js"]');
+      const el = document.querySelector('script[src*="map3d.js"]');
       if (el) el.addEventListener("error", ok, { once: true });
       setTimeout(ok, GIVE_UP_3D);
     });

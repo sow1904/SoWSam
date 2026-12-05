@@ -11,7 +11,7 @@ const root = path.join(__dirname, "..");
 
 function engineFiles() {
   const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
-  const files = [...html.matchAll(/<script\s+src="(js\/[^"]+\.js)"/g)].map((m) => m[1]).filter((f) => !f.startsWith("js/ui/"));
+  const files = [...html.matchAll(/<script\s+src="(js\/[^"?]+\.js)(?:\?[^"]*)?"/g)].map((m) => m[1]).filter((f) => !f.startsWith("js/ui/"));
   if (!files.length) throw new Error("no scripts found in index.html");
   return files;
 }

@@ -879,6 +879,8 @@ function setup() {
     redraw();
   };
   M3.resize = () => { if (M3.on) resize(); };
+  // The point of the land the camera looks at, in picture pixels.
+  M3.center = () => ({ x: view.x + HALF, y: view.z + HALF });
   M3.low = lowWanted;
   M3.setLow = function (on) {
     try { localStorage.setItem(LOW_KEY, on ? "1" : "0"); } catch (e) { /* not kept */ }
