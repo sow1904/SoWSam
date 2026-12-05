@@ -381,11 +381,11 @@
   };
   const FORT_GEO = {
     5: { pass: [20.9, 15.8], fort: [24, 17.5], port: [28, 16.4], site: [24.5, 16.7] },
-    6: { pass: [20.3, 17.3], fort: [24, 16.7], port: [28, 22.1], site: [23, 16.9] },
+    6: { pass: [20.3, 17.3], fort: [24, 16.7], port: [21, 16.6], site: [23, 16.9] },
   };
   const VILLAGE = { 5: 0.63, 6: 0.749 }; // height for a width of 1
   const GEO_CITY = 0.78 * 0.75, VILLAGE_W = 215 * 0.4 * (0.9 + 3 * 0.04) * 0.72 * 0.78 * (2 / 5);
-  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan", "hulao"]);
   const iconCache = {};
   function iconImg(src) {
     let im = iconCache[src];

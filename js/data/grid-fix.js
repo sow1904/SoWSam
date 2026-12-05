@@ -2,7 +2,7 @@
 // (it saves this whole file), or by hand. Read by js/gridroads.js.
 //   places: [id, name, lat, lon, kind, note?]  new places not in the game yet
 //   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank); a place is
-//           drawn on 4안 and 5안 on its cell (ports too, though their cell makes no road)
+//           drawn on 5안 and 6안 on its cell (ports too, though their cell makes no road)
 //   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)
 //   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)
 //   add:    [a, b, note?]  a road the grid must have, even through another place
@@ -18,8 +18,8 @@
       ["eumpyeong", "음평", 32.74, 104.95, "site", "음평군 음평현"],
       ["gangyu", "강유", 32.02, 103.68, "site", "음평군 강유현"],
       ["dapjung", "답중", 34, 103.68, "site", "음평군 둔전 거점"],
-      ["baekma", "백마", 35.43, 114.8, "site", "동군 백마현"],
-      ["yeonjin", "연진", 35.07, 114.17, "site", "진류군 산조현"],
+      ["baekma", "백마", 35.25, 114.91, "site", "동군 백마현"],
+      ["yeonjin", "연진", 34.98, 114.17, "site", "진류군 산조현"],
       ["yangguk", "양국", 34.38, 115.63, "site", "예주 양국(梁國) 치소 수양(睢陽), 지금의 상추(商丘) 남쪽"],
       ["jinguk", "진국", 33.73, 114.88, "site", "예주 진국(陳國) 치소 진현(陳縣), 지금의 화이양(淮陽)"],
       ["noguk", "노국", 35.59, 116.99, "site", "예주 노국(魯國) 치소 노현(魯縣), 지금의 취푸(曲阜)"],
@@ -68,7 +68,7 @@
       ["baekrangsan", "백랑산", 40.91, 119.67, "site", "조조의 오환정벌 진격로."],
       ["noryongsae", "노룡새", 40.46, 118.72, "site", "조조의 오환정벌 진격로."],
       ["yuseong", "유성", 41.63, 120.52, "site", "조조의 오환정벌 진격로 최종 거점."],
-      ["changjeong", "창정", 36.06, 115.54, "site", "동군 동아현 창정진"],
+      ["changjeong", "창정", 35.97, 115.65, "site", "동군 동아현 창정진"],
       ["yeoyang", "여양", 35.7, 114.7, "site", "위군 여양현"],
       ["sangrak", "상락", 33.91, 110.46, "site", "경조윤 상락현"],
       ["seoanpyeong", "서안평", 40.28, 124.23, "site", "요동군 서안평현. 요동-낙랑을 잇는 요충지."],
@@ -84,9 +84,10 @@
       changyang: [236, 67], // 창양
       chanling: [155, 155], // 잔릉
       chencang: [105, 106], // 진창
+      chenliu: [176, 101], // 진류
       chibi: [170, 153], // 적벽
       donghai: [215, 100], // 동해
-      dongjun: [182, 89], // 동군
+      dongjun: [183, 90], // 동군
       donglai: [230, 70], // 동래
       guabu: [217, 128], // 과보
       guangling: [226, 121], // 광릉
@@ -95,7 +96,7 @@
       hanzhong: [105, 118], // 한중
       henan: [155, 102], // 낙양
       hongnong: [141, 103], // 홍농
-      hulao: [163, 100], // 호로관
+      hulao: [163, 101], // 호로관
       igwolgwan: [156, 106], // 이궐관
       jiaozhi: [97, 253], // 교지
       jingzhao: [121, 107], // 장안
