@@ -35,6 +35,7 @@
 } }
 </script>
 <script src="../js/data/map.js"></script>
+<script src="../js/data/grid-roads.js"></script>
 </head>
 <body>
 <div id="view"></div>
@@ -172,10 +173,10 @@ scene.add(water);
 
 // ---------- the cities (js/data/map.js) ----------
 const S = globalThis.SAM;
-const art = S.artInfo(4);
+const at = (id, c) => (S.gridAt(id) ? S.geoXY(...S.gridAt(id)) : S.geoXY(c[3], c[4])); // drawn on its grid cell, as in the game
 const cityLabels = [];
 for (const [id, c] of Object.entries(S.MAPS.main.cities)) {
-  const [px, py] = art.pos[id] || S.geoXY(c[3], c[4]);
+  const [px, py] = at(id, c);
   const el = document.createElement("div");
   el.className = "city";
   el.textContent = c[0];
@@ -346,7 +347,7 @@ function tick(now) {
 // Start over 낙양, looking north across the 황하 to 태항산.
 {
   const c = S.MAPS.main.cities.henan;
-  const [px, py] = art.pos.henan || S.geoXY(c[3], c[4]);
+  const [px, py] = at("henan", c);
   [view.x, view.z] = toWorld(px, py);
 }
 // Drawn only when something moves or changes: an idle page costs nothing.

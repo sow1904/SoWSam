@@ -319,4 +319,20 @@
     }
     return { sites, roads };
   };
+
+  // Where each place is drawn on the paintings of true latitude and
+  // longitude (4안 and 5안): the centre of its grid cell, so the map shows a
+  // place where its roads start. Ports are not grid places: one moved by hand
+  // (fix.at) is drawn on that cell, the others where they truly are.
+  // Returns { id: [lat, lon] }, to three decimals.
+  S.gridPlaceLL = function (g, placed, fix, sites) {
+    const r3 = (v) => Math.round(v * 1000) / 1000;
+    const out = {};
+    for (const n of placed) out[n.id] = g.cellLL(n.c, n.r).map(r3);
+    for (const [id, s] of Object.entries(sites || {})) {
+      const at = s[1] === "port" && fix && fix.at && fix.at[id];
+      if (at) out[id] = g.cellLL(at[0], at[1]).map(r3);
+    }
+    return out;
+  };
 })();
