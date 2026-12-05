@@ -126,6 +126,7 @@
           <span class="hint" style="margin:0" id="artAlphaVal"></span>
         </div>
         <div class="row" style="margin-top:5px">
+          <label><input type="checkbox" id="artIcons" checked> 건축물 그림</label>
           <label><input type="checkbox" id="artCells"> 그림 위에 지형 칸 비치기</label>
         </div>
         <div class="row" style="margin-top:3px">
@@ -321,7 +322,7 @@
   // Two far cells fix the scale (geoXY rounds to whole pixels). Close in,
   // the 4096 pictures are used.
   const ART_KEY = "sowsam-grid-editor-art2";
-  const art = { n: "", last: "4", skin: "summer", alpha: 1, cells: false, old: false, img: null, hiImg: null, src: "", hiSrc: "" };
+  const art = { n: "", last: "4", skin: "summer", alpha: 1, cells: false, old: false, icons: true, img: null, hiImg: null, src: "", hiSrc: "" };
   let cellPxArt = 1; // painting pixels per cell
   function artPlace() {
     const [x0, y0] = S.geoXY(...g.cellLL(0, 0)), [x1, y1] = S.geoXY(...g.cellLL(g.cols - 1, g.rows - 1));
@@ -340,16 +341,17 @@
     const src = info ? "../" + info.seasons[k] : "", hiSrc = info && info.hi ? "../" + info.hi[k] : "";
     if (src !== art.src) { art.src = src; art.img = src ? loadImg(src, () => {}) : null; }
     if (hiSrc !== art.hiSrc) { art.hiSrc = hiSrc; art.hiImg = null; } // loaded once zoomed in close
-    try { localStorage.setItem(ART_KEY, JSON.stringify({ n: art.n, last: art.last, skin: art.skin, alpha: art.alpha, cells: art.cells, old: art.old })); } catch (e) { /* private window: not kept */ }
+    try { localStorage.setItem(ART_KEY, JSON.stringify({ n: art.n, last: art.last, skin: art.skin, alpha: art.alpha, cells: art.cells, old: art.old, icons: art.icons })); } catch (e) { /* private window: not kept */ }
     draw();
   }
   const toggleArt = () => setArt({ n: art.n ? "" : art.last || "4" });
   {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(ART_KEY) || "null"); } catch (e) { saved = null; }
-    if (saved) Object.assign(art, { n: saved.n || "", last: saved.last || "4", skin: SEASONS.includes(saved.skin) ? saved.skin : "summer", alpha: saved.alpha || 1, cells: !!saved.cells, old: !!saved.old });
+    if (saved) Object.assign(art, { n: saved.n || "", last: saved.last || "4", skin: SEASONS.includes(saved.skin) ? saved.skin : "summer", alpha: saved.alpha || 1, cells: !!saved.cells, old: !!saved.old, icons: saved.icons !== false });
     $("artSkin").value = art.skin; $("artAlpha").value = Math.round(art.alpha * 100);
-    $("artCells").checked = art.cells; $("oldPos").checked = art.old;
+    $("artCells").checked = art.cells; $("oldPos").checked = art.old; $("artIcons").checked = art.icons;
+    $("artIcons").addEventListener("change", () => setArt({ icons: $("artIcons").checked }));
     for (const b of document.querySelectorAll("#artSeg button")) b.onclick = () => setArt({ n: b.dataset.art });
     $("artSkin").addEventListener("change", () => setArt({ skin: $("artSkin").value }));
     $("artAlpha").addEventListener("input", () => setArt({ alpha: +$("artAlpha").value / 100 }));
@@ -367,6 +369,58 @@
       if (art.hiImg.complete && art.hiImg.naturalWidth) return art.hiImg;
     }
     return art.img.complete && art.img.naturalWidth ? art.img : null;
+  }
+
+  // ---------- the buildings of 4안 and 5안, as the game draws them (js/ui/map.js) ----------
+  // Sizes in painting pixels at the game's usual scale: a castle of its size
+  // (the Han capital as the palace), a stronghold of its kind (a site not yet
+  // built as its ground), a port, and a village on a 거점.
+  const CITY_GEO = {
+    4: { c1: [208, 163], c2: [211, 166], c3: [216, 184], c4: [217, 192], c5: [216, 199], palace: [222, 195] },
+    5: { c1: [216, 144], c2: [216, 145], c3: [213, 156], c4: [213, 138], c5: [216, 144], palace: [216, 145] },
+  };
+  const FORT_GEO = {
+    4: { pass: [20.3, 19], fort: [24, 19.9], port: [28, 27.2], site: [24.9, 19.6] },
+    5: { pass: [20.9, 15.8], fort: [24, 17.5], port: [28, 16.4], site: [24.5, 16.7] },
+  };
+  const VILLAGE = { 4: 0.756, 5: 0.63 }; // height for a width of 1
+  const GEO_CITY = 0.78 * 0.75, VILLAGE_W = 215 * 0.4 * (0.9 + 3 * 0.04) * 0.72 * 0.78 * (2 / 5);
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const iconCache = {};
+  function iconImg(src) {
+    let im = iconCache[src];
+    if (!im) { im = iconCache[src] = new Image(); im.onload = () => draw(); im.src = src; }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  // [picture, width, height (painting pixels), mirrored] for a place.
+  function buildingOf(n) {
+    const a = art.n, dir = `../assets/map${a}/icons/`;
+    if (n.kind === "city") {
+      const c = M.cities[n.id], icon = n.id === "henan" ? "palace" : `c${Math.min(5, Math.max(1, c[5]))}`;
+      const tier = icon === "palace" ? 5 : c[5], [iw, ih] = CITY_GEO[a][icon];
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * GEO_CITY;
+      return [dir + `cities/${icon}.png`, w, w * ih / iw, false];
+    }
+    if (n.kind === "port") { const [w, h] = FORT_GEO[a].port; return [dir + "cities/port.png", w, h, false]; }
+    const site = SITES[n.id];
+    if (n.extra && n.kind === "site") return [dir + "sites/village.png", VILLAGE_W, VILLAGE_W * VILLAGE[a], false];
+    const built = site ? !!site[7] : true, kind = n.kind === "pass" ? "pass" : "fort";
+    const icon = built && n.kind !== "way" ? kind : "site", [w, h] = FORT_GEO[a][icon];
+    return [dir + `forts/${icon}.png`, w, h, icon === "pass" && MIRRORED.has(n.id)];
+  }
+  // Draw a place's building about its cell's centre; false if not shown.
+  function drawBuilding(n) {
+    if (!art.n || !art.icons) return false;
+    if (cellPxArt === 1) artPlace();
+    const [src, w0, h0, flip] = buildingOf(n), im = iconImg(src);
+    if (!im) return false;
+    const w = w0 / cellPxArt, h = h0 / cellPxArt, x = n.c + 0.5, y = n.r + 0.5;
+    ctx.imageSmoothingEnabled = true;
+    if (flip) { ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(im, x - w / 2, y - h * 0.6, w, h);
+    if (flip) ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    return true;
   }
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -431,8 +485,9 @@
     ctx.setLineDash([]);
     for (const p of ports) {
       const x = p.c + 0.5, y = p.r + 0.5;
+      const pic = drawBuilding(p), d = pic ? 0.22 : 0.45; // with the picture, only a small dot on the cell's centre
       ctx.fillStyle = "#4aa3ff"; ctx.strokeStyle = p.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (p.fixedAt ? 2 : 1.2) * px;
-      ctx.beginPath(); ctx.arc(x, y, m * 0.45, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, m * d, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       if (sel && sel.type === "place" && sel.id === p.id) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
     }
     // places
@@ -440,7 +495,8 @@
       const x = n.c + 0.5, y = n.r + 0.5;
       ctx.fillStyle = n.extra ? "#ff00c8" : n.kind === "city" ? "#fff" : n.kind === "way" ? "#b6e3a8" : "#3cc85a";
       ctx.strokeStyle = n.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (n.fixedAt ? 2.5 : 1.2) * px;
-      if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
+      if (drawBuilding(n)) { ctx.beginPath(); ctx.arc(x, y, m * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // the picture, and a dot on the cell's centre
+      else if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
       else if (n.kind === "site") { ctx.beginPath(); ctx.arc(x, y, m * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       else { ctx.beginPath(); ctx.moveTo(x, y - m * 0.6); ctx.lineTo(x + m * 0.6, y); ctx.lineTo(x, y + m * 0.6); ctx.lineTo(x - m * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       if ((pendingA && pendingA === n.id) || (sel && sel.type === "place" && sel.id === n.id)) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
