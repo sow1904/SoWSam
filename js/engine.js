@@ -338,7 +338,11 @@
     for (const c of S.cityList(state)) if (c.owner === fid) out.push(c);
     return out;
   };
-  S.officersOf = (state, fid) => Object.values(state.officers).filter((o) => o.force === fid && o.status === "serving");
+  S.officersOf = function (state, fid) {
+    const out = [], all = state.officers;
+    for (const id in all) { const o = all[id]; if (o.force === fid && o.status === "serving") out.push(o); }
+    return out;
+  };
   S.isRuler = (state, o) => o.force && state.forces[o.force] && state.forces[o.force].ruler === o.id;
   // The ruler of fid cannot lead: "captive" while he is held, "returning"
   // on his way home once freed (o.homeBy: the day he arrives). Meanwhile the

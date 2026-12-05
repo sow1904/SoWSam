@@ -103,7 +103,9 @@
   // and take (held by b, a's men).
   S.swappable = function (state, a, b) {
     const give = [], take = [];
-    for (const o of Object.values(state.officers)) {
+    const all = state.officers;
+    for (const id in all) {
+      const o = all[id];
       if (o.status !== "captive" || o.lord) continue;
       if (o.captor === a && o.force === b) give.push(o);
       else if (o.captor === b && o.force === a) take.push(o);

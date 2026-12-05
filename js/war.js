@@ -238,9 +238,10 @@
     const me = p.owner;
     const k = S.cityCorps(state, p);
     const best = new Map();
-    for (const [cid] of Object.entries(S.reachable(state, from, "army")).concat([[from, 0]])) {
+    const sp = S.roadsFrom(state, from); // one search for every road out of here
+    for (const [cid] of Object.entries(S.reachable(state, from, "army", false, sp)).concat([[from, 0]])) {
       if (!state.cities[cid] || S.cityCorps(state, state.cities[cid]) !== k) continue; // the corps' own front
-      const lead = cid === from ? null : S.route(state, from, cid, "army");
+      const lead = cid === from ? null : S.route(state, from, cid, "army", sp);
       for (const t of nearTargets(state, cid)) {
         const path = lead ? lead.path.concat(t.path.slice(1)) : t.path;
         const km = S.pathKm(state, path);

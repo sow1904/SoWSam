@@ -45,11 +45,12 @@
   const names = (state, ids) => ids.map((id) => state.officers[id] && state.officers[id].name).filter(Boolean).join("·");
 
   // ---------- who sits and how loud ----------
-  S.voiceOf = function (state, o, memorial) {
+  // facs: the force's factions, when the caller has them already.
+  S.voiceOf = function (state, o, memorial, facs) {
     const V = K.voice;
     const off = S.officeOf(state, o);
     let v = V.base + (off ? V.rank[off.rank] : S.governs(state, o) ? V.governor : 0) + (o.fame || 0) * V.fame + o.speech * V.speech;
-    const g = S.factions(state, o.force).find((x) => x.members.includes(o));
+    const g = (facs || S.factions(state, o.force)).find((x) => x.members.includes(o));
     if (g) v += g.share * V.faction * (g.leader === o ? 2 : 1);
     return Math.round(v * (memorial ? V.memorial : 1));
   };
@@ -57,12 +58,13 @@
   S.councilors = function (state, fid) {
     const capId = S.capitalOf(state, fid);
     const out = [];
+    let facs = null; // worked out once, for the first who sits
     for (const o of S.officersOf(state, fid)) {
       if (S.isRuler(state, o) || o.transit) continue;
       const atCourt = o.city === capId || !!S.officeOf(state, o);
       const memorial = !atCourt && !!S.governs(state, o);
       if (!atCourt && !memorial) continue;
-      out.push({ o, voice: S.voiceOf(state, o, memorial), memorial });
+      out.push({ o, voice: S.voiceOf(state, o, memorial, facs || (facs = S.factions(state, o.force))), memorial });
     }
     return out.sort((a, b) => b.voice - a.voice).slice(0, K.seats);
   };

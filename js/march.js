@@ -220,9 +220,9 @@
   // On the 장강 the current makes the way down shorter than the way up.
   S.legKm = function (state, a, b) {
     if (a === b) return 0;
-    const n = network(state), k = a + ">" + b;
-    let v = n.leg[k];
-    if (v === undefined) v = n.leg[k] = (n.links[a] || []).includes(b) ? Math.round(S.linkKm(state, a, b) * S.currentMul(a, b)) : S.nodeKm(state, a, b);
+    const n = network(state), row = n.leg[a] || (n.leg[a] = {});
+    let v = row[b];
+    if (v === undefined) v = row[b] = (n.links[a] || []).includes(b) ? Math.round(S.linkKm(state, a, b) * S.currentMul(a, b)) : S.nodeKm(state, a, b);
     return v;
   };
   S.pathKm = (state, path) => path.slice(1).reduce((s, id, i) => s + S.legKm(state, path[i], id), 0);
@@ -283,18 +283,21 @@
   }
   // Shortest road between two own places through own (or passable) ground.
   // Returns { path, km, days } or null.
-  S.route = function (state, from, to, kind) {
+  // sp: S.roadsFrom(state, from), when the caller has searched from here
+  // already (the road to each place is the same as a search that stops at it).
+  S.roadsFrom = (state, from) => shortest(state, from);
+  S.route = function (state, from, to, kind, sp) {
     if (from === to) return null;
-    const { dist, prev } = shortest(state, from, to);
+    const { dist, prev } = sp || shortest(state, from, to);
     if (!(to in dist)) return null;
     const path = [to];
     while (path[0] !== from) path.unshift(prev[path[0]]);
     return { path, km: dist[to], days: S.travelDays(dist[to], kind) };
   };
   // Days to reach each own city (and, with forts, own strongholds).
-  S.reachable = function (state, cid, kind, withForts) {
+  S.reachable = function (state, cid, kind, withForts, sp) {
     const owner = S.place(state, cid).owner;
-    const { dist } = shortest(state, cid);
+    const { dist } = sp || shortest(state, cid);
     const out = {};
     for (const id in dist) {
       const p = S.place(state, id);
