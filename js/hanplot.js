@@ -13,7 +13,6 @@
 // why: the user's design for a Han faction that weighs on whoever holds the
 // emperor, whatever the regime.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const P = S.HAN_PLOT = {
     favor: 40, // plots only below this favour
     rate: 0.15, // % a season per point of favour below it

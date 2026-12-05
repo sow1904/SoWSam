@@ -33,12 +33,6 @@
   }
 
   const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
-  const gc = (la1, lo1, la2, lo2) => {
-    const r = Math.PI / 180;
-    const h = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
-    return 2 * 6371 * Math.asin(Math.sqrt(h));
-  };
-
   S.useGridRoads = function (mapId) {
     const M = S.MAPS[mapId];
     const data = roadData();
@@ -156,9 +150,6 @@
     }
     return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
   };
-
-  // Straight-line distance helper for reports (tools).
-  S.gridGc = gc;
 
   // NO_GRID=1 in the tools keeps the old hand roads, to compare.
   if (!(typeof process !== "undefined" && process.env && process.env.NO_GRID)) S.useGridRoads("main");

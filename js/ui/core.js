@@ -143,7 +143,6 @@
     const closing = UI.modalOnClose; // run once, when the window really closes
     UI.modalOnClose = null;
     if (closing) closing();
-    UI.listOpen = null;
     // Keep waiting while the command window behind is still open.
     if (!UI.cityWinOpen()) UI.releaseClock();
     UI.renderClock();

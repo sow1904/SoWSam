@@ -157,8 +157,6 @@
     for (const k in mix) if (MOUNTED[S.UNITS[k].line]) s += mix[k];
     return s;
   };
-  // What is left of a side's losses in the open, behind its wagons.
-  S.wagonGuard = (spec, foe) => 1 - S.AID.wagon * S.aidOf(spec).wagon * S.mountedShare(foe);
 
   S.unitOf = (id) => S.UNITS[id] || S.UNITS[S.DEFAULT_UNIT];
 
@@ -380,15 +378,6 @@
   // How one side fares against the other: the ratio of what each deals.
   S.unitEdge = (spec, foe, where, rough) => S.unitMul(spec, foe, where, rough) / S.unitMul(foe, spec, where, rough);
 
-  // The type a force would most like to draft against a foe.
-  S.bestUnitVs = function (state, fid, foe, where, rough) {
-    let best = null;
-    for (const id of S.raisable(state, fid)) {
-      const v = S.unitEdge(id, foe, where, rough);
-      if (!best || v > best.v) best = { id, v };
-    }
-    return best ? best.id : S.DEFAULT_UNIT;
-  };
 
   // The garrison a city starts a game with: mostly foot, archers on the
   // walls, and more horsemen in the horse country.

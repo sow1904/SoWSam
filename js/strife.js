@@ -17,7 +17,7 @@
 // why: the user's plan: 파벌 -> 후계 내분 -> 반란·하야 -> 알력다툼·참소, with
 // palace strife strongest under central rule.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const T = S.STRIFE = {
     share: 0.08, // both factions need at least this share (a great court splits into many)
     rate: 0.12, // % a season per point of tension

@@ -99,7 +99,7 @@
     };
     S.useMap(scenario.map);
     S.GAME = state; // the game in play, for rules that only know a city
-    for (const [id, [name, prov, seat, lat, lon, size, gentry]] of Object.entries(S.MAP.cities)) {
+    for (const [id, [, , , lat, lon, size, gentry]] of Object.entries(S.MAP.cities)) {
       const [x, y] = S.placeXY(id, lat, lon);
       state.cities[id] = {
         id, name: S.cityName(id, scenario.year), prov: S.cityProv(id, scenario.year),
@@ -293,9 +293,6 @@
     const cs = S.provinceCities(state, prov);
     return { held: cs.filter((c) => c.owner === fid).length, total: cs.length };
   };
-  // Provinces a force holds in full.
-  S.fullProvinces = (state, fid) =>
-    Object.keys(S.PROVINCES).filter((p) => { const h = S.provinceHold(state, p, fid); return h.total && h.held === h.total; });
 
   // Officers by city. Looking them up was the busiest work of a turn, so
   // the lookup is indexed; whatever moves an officer to another city calls
@@ -341,7 +338,11 @@
     for (const c of S.cityList(state)) if (c.owner === fid) out.push(c);
     return out;
   };
-  S.officersOf = (state, fid) => Object.values(state.officers).filter((o) => o.force === fid && o.status === "serving");
+  S.officersOf = function (state, fid) {
+    const out = [], all = state.officers;
+    for (const id in all) { const o = all[id]; if (o.force === fid && o.status === "serving") out.push(o); }
+    return out;
+  };
   S.isRuler = (state, o) => o.force && state.forces[o.force] && state.forces[o.force].ruler === o.id;
   // The ruler of fid cannot lead: "captive" while he is held, "returning"
   // on his way home once freed (o.homeBy: the day he arrives). Meanwhile the
@@ -1201,7 +1202,6 @@
     const harvest = state.month === 9;
     if (S.healMonth) S.healMonth(state);
     for (const c of Object.values(state.cities)) {
-      const eff = 0.5 + c.order / 200;
       if (c.owner) {
         runPosts(state, c);
         c.gold += S.balance(c);

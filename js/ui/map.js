@@ -14,7 +14,6 @@
   const shown = { x: 0, y: 0, w: 1000, h: 700 }; // the viewBox now on the SVG
   let shownRect = null; // the SVG's box when the viewBox was set
   let settleTimer = 0;
-  const pts = (list) => list.map((p) => p.join(",")).join(" ");
   // The SVG's box on screen, untouched by a pending transform.
   const mapRect = () => ($("#map").style.transform && shownRect) || $("#map").getBoundingClientRect();
   // The still picture below and the live map above share one view.

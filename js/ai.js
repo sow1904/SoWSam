@@ -6,15 +6,6 @@
   function enemyNeighbors(state, c) {
     return S.neighbors(c.id).map((id) => state.cities[id]).filter((n) => n.owner !== c.owner && !S.allied(state, c.owner, n.owner));
   }
-  // Cities the AI is willing to attack right now.
-  // Along the roads, so enemy strongholds must be taken before what lies behind them.
-  function attackable(state, c) {
-    const truce = S.inTruce(state);
-    const mine = c.owner === state.playerForce;
-    const dom = mine ? null : S.domainOf(state, c.owner);
-    return S.attackTargets(state, c.id).map((x) => S.place(state, x.id))
-      .filter((n) => (!truce || !n.owner) && (mine || S.wantsTarget(state, c.owner, n, dom)));
-  }
 
   // How far a computer lord means to reach (js/data/ambition.js):
   // {reach, key, want} with want the provinces (주) or regions (지방) he
@@ -55,24 +46,6 @@
     return dom.want.has(dom.key(t));
   };
 
-  // Next step from an interior city toward the nearest frontier city.
-  function stepToFront(state, c) {
-    const seen = new Set([c.id]);
-    let queue = S.neighbors(c.id).filter((n) => state.cities[n].owner === c.owner).map((n) => [n, n]);
-    queue.forEach(([n]) => seen.add(n));
-    while (queue.length) {
-      const next = [];
-      for (const [id, first] of queue) {
-        if (enemyNeighbors(state, state.cities[id]).length) return first;
-        for (const n of S.neighbors(id)) {
-          if (!seen.has(n) && state.cities[n].owner === c.owner) { seen.add(n); next.push([n, first]); }
-        }
-      }
-      queue = next;
-    }
-    return null;
-  }
-
   // Men a city should keep at home against its neighbours: a third of what the
   // strongest enemy next door could send, and a little of what the others
   // could. Only a share, so that borders do not freeze with armies glaring
@@ -87,49 +60,6 @@
     return Math.max(S.AI_GUARD.min, Math.round((can[0] || 0) * S.AI_GUARD.top + rest * S.AI_GUARD.rest));
   }
   S.guardNeed = guardNeed;
-  // Own frontier cities reachable through own cities, with how far (in steps).
-  function fronts(state, c) {
-    const out = [];
-    const seen = new Set([c.id]);
-    let queue = [c.id], d = 0;
-    while (queue.length) {
-      const next = [];
-      d++;
-      for (const id of queue) for (const n of S.neighbors(id)) {
-        if (seen.has(n) || state.cities[n].owner !== c.owner) continue;
-        seen.add(n);
-        next.push(n);
-        if (enemyNeighbors(state, state.cities[n]).length) out.push({ c: state.cities[n], d });
-      }
-      queue = next;
-    }
-    return out;
-  }
-  // The frontier city that most needs men, if any is short.
-  function neediestFront(state, c) {
-    let best = null;
-    for (const f of fronts(state, c)) {
-      const short = guardNeed(state, f.c) - f.c.troops;
-      const score = short / (1 + f.d * 0.3);
-      if (short > 0 && (!best || score > best.score)) best = { id: f.c.id, score };
-    }
-    return best && best.id;
-  }
-  // The nearest frontier city with no officer at all, if any.
-  function unmannedFront(state, c) {
-    const f = fronts(state, c).filter((x) => !S.serving(state, x.c.id).some((o) => o.force === c.owner)).sort((a, b) => a.d - b.d)[0];
-    return f && f.c.id;
-  }
-
-  // Closest own city that borders an enemy, through own territory.
-  function nearestFront(state, c) {
-    const dist = S.reachable(state, c.id);
-    let best = null;
-    for (const [id, d] of Object.entries(dist)) {
-      if (enemyNeighbors(state, state.cities[id]).length && (!best || d < dist[best])) best = id;
-    }
-    return best;
-  }
 
   // What a computer force does with a captive. fresh: he was just taken and
   // has refused to serve. By how the two forces stand, the ruler's own feuds
@@ -175,82 +105,6 @@
     if (best) { S.discord(state, o.id, c.id, best.id); return; }
     const t = targets.reduce((a, b) => (b.order > a.order ? b : a));
     if (t.order > 40 && S.rumorChance(state, o, t.id) >= 40) S.rumor(state, o.id, c.id, t.id);
-  }
-
-  // Distance-limited path step from one own city toward another.
-  function stepToward(state, from, to) {
-    const owner = state.cities[from].owner;
-    const prev = { [from]: null };
-    const queue = [from];
-    while (queue.length) {
-      const id = queue.shift();
-      if (id === to) break;
-      for (const n of S.neighbors(id)) {
-        if (!(n in prev) && state.cities[n].owner === owner) { prev[n] = id; queue.push(n); }
-      }
-    }
-    if (!(to in prev)) return null;
-    let step = to;
-    while (prev[step] !== from) step = prev[step];
-    return step;
-  }
-
-  // Pick the enemy city this force should concentrate on, and where to gather.
-  function planCampaign(state, fid) {
-    let best = null;
-    for (const c of S.citiesOf(state, fid)) {
-      for (const t of attackable(state, c)) {
-        const defense = S.seenTroops(state, fid, t) * (1 + t.wall / 2000) + 500;
-        const score = c.troops / defense + (t.owner ? 0 : 0.3) + S.courtPull(state, fid, t) + S.titlePull(state, fid, t);
-        if (!best || score > best.score) best = { target: t.id, stage: c.id, score };
-      }
-    }
-    return best;
-  }
-
-  function tryAttack(state, c, log) {
-    const targets = attackable(state, c);
-    if (!targets.length) return;
-    const idle = S.idle(state, c.id);
-    if (!idle.length) return;
-    // Gentry retainers stay home, so only state troops can march. Enough
-    // stay behind to face the other neighbours (the target is busy).
-    const garrisonFor = (t) => Math.max(1500, Math.round(c.troops * 0.25), guardNeed(state, c, t && t.id));
-    const team = [...idle].sort((a, b) => b.cmd + b.war - (a.cmd + a.war)).slice(0, S.MAX_SORTIE_OFFICERS);
-    // Keep at least one officer home when possible.
-    if (team.length === S.idle(state, c.id).length && S.serving(state, c.id).length > 1 && team.length > 1) team.pop();
-    const ids = team.map((o) => o.id);
-    let best = null;
-    const ways = S.attackTargets(state, c.id);
-    for (const t of targets) {
-      // Over water only the navy of the port goes (js/ships.js), whatever
-      // the city holds.
-      const way = ways.find((w) => w.id === t.id);
-      if (!way) continue;
-      const troops = Math.min(c.troops - garrisonFor(t), S.marchable(c));
-      const j = S.judgeWay(state, c.owner, c.id, t, way, ids, troops, 3000, true);
-      if (!j) continue;
-      const pull = S.courtPull(state, c.owner, t); // the emperor, or a secret letter's target
-      const bonus = (t.owner ? 0 : 0.2) + pull + S.titlePull(state, c.owner, t); // vacant cities are easy pickings
-      // A fierce officer inside who may sortie makes the place look harder.
-      const threat = t.owner ? S.sortieThreat(state, t.id) : null;
-      const risk = threat ? threat.pct / 50 : 0;
-      const score = j.est.ratio + bonus - risk - j.wait * S.WAR.wait.cost; // a month's wait for rations costs too
-      if (!best || score > best.score) best = { t, unit: j.unit, score, est: j.est, pull, risk, troops, go: j.go, wait: j.wait, fromHere: j.fromHere };
-    }
-    // A war-weary force needs a clearer edge before it marches again.
-    const w = state.forces[c.owner].weariness;
-    // The ruler's temperament sets how sure a win must look.
-    const ruler = state.officers[state.forces[c.owner].ruler];
-    const nerve = (S.hasTrait(ruler, "과감") ? -0.15 : S.hasTrait(ruler, "신중") ? 0.2 : 0) + (S.hasTrait(ruler, "야심") ? -0.1 : 0);
-    // Those it stands well with are left alone unless the chance is plain,
-    // and those it hates are struck a little sooner.
-    const amity = best && best.t.owner ? Math.max(-0.15, (S.rel(state, c.owner, best.t.owner) - 50) / 80) : 0;
-    if (w > 70 || !best || best.est.ratio < 1.3 + w / 40 - best.pull + nerve + amity + best.risk) return;
-    if (!S.chance(state, 45)) return;
-    // The stores are short: the city gathers the grain first.
-    if (best.wait > 0) return S.gatherFood(state, c, best.fromHere, best.wait);
-    S.attack(state, c.id, best.t.id, best.go, best.troops, best.unit);
   }
 
   // The soldiers for an attack, by type: those good against the walls, and
@@ -526,7 +380,6 @@
 
   S.aiDomestic = domestic; // a corps runs its cities with it (js/corps.js)
   S.runAI = function (state, fid, onEvent) {
-    const log = onEvent || (() => {});
     const cities = S.citiesOf(state, fid);
     // Shuffle so the AI does not always act in the same city order.
     for (let i = cities.length - 1; i > 0; i--) {
