@@ -12,16 +12,24 @@
 // the families follow their own men) and on his nature. If he stays, his
 // backers resent it and the winner's backers are rewarded.
 // With fewer than two of the clan, the leader of the strongest faction outside
-// it contends as well (a 권신), and with no clan the two strongest leaders.
+// it contends as well (a 권신), and with no clan the two strongest leaders,
+// so long as that faction holds a fifth of the court.
 // A ruler may also step down (하야), by choice or forced out by a faction; then
 // the faction that forced him puts up its own man (js/rebellion.js).
 // why: the user wanted about half of all successions to split the force, to
-// break up stalemates.
+// break up stalemates. Later (docs/redesign.md 13장) the user chose that only
+// a rival with real backing breaks away, and with a small part of the land:
+// a split with no backing at all had a 60% chance, and great realms lost up
+// to 42 cities at once.
 (function (S) {
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const C = S.SUCCESSION = {
     usurp: 1.25, // a rival with this much more backing than the appointed heir takes power
-    split: { base: 60, per: 70, max: 95 }, // % to break away: base + backing x per, at most max
+    split: { base: 20, per: 100, max: 95 }, // % to break away: base + backing x per, at most max
+    outsider: 0.2, // a faction leader outside the clan contends only with this share of the court
+    // A force breaking away (here, in a rising or a surrender) takes at most
+    // share of the old force's cities (at least min), those nearest its leader.
+    breakaway: { share: 0.15, min: 2 },
     regime: { 중앙집권형: 0.75, 부곡형: 1, 호족연합형: 1.3 },
     nature: { 야심: 1.5, 무욕: 0.3, 의리: 0.5 },
     grudge: 15, favor: 10, // bond lost by the losers' backers, gained by the winner's
@@ -64,12 +72,13 @@
     let cands = S.heirCandidates(state, fid, ruler);
     let named = S.namedHeir(state, fid, cands);
     const kin = cands.length > 0;
-    // Too few of the clan: the strongest factions outside it put up their
+    // Too few of the clan: the strongest factions outside it (holding at
+    // least C.outsider of the court) put up their
     // leaders (the ablest of them leads where there is no clan at all).
     const extra = by && !cands.includes(by.leader) ? [by.leader] : [];
     for (const g of facs) {
       if (cands.length + extra.length >= 2) break;
-      if (g.kind !== "kin" && !cands.includes(g.leader) && !extra.includes(g.leader)) extra.push(g.leader);
+      if (g.kind !== "kin" && g.share >= C.outsider && !cands.includes(g.leader) && !extra.includes(g.leader)) extra.push(g.leader);
     }
     cands = cands.concat(extra);
     if (!kin) named = cands.length ? S.pickHeir(ruler, cands) : null;
@@ -203,6 +212,12 @@
   S.secede = function (state, fid, leader, list, goes, sore) {
     const f = state.forces[fid];
     const capital = S.capitalOf(state, fid);
+    // Only the cities nearest him, as many as C.breakaway allows.
+    const most = Math.max(C.breakaway.min, Math.ceil(C.breakaway.share * S.citiesOf(state, fid).length));
+    if (list.length > most) {
+      const home = list.find((c) => c.id === leader.city) || list[0];
+      list = [...list].sort((a, b) => S.nodeKm(state, home.id, a.id) - S.nodeKm(state, home.id, b.id)).slice(0, most);
+    }
     const cities = new Set(list);
     let n = 1;
     while (state.forces[`${fid}x${n}`]) n++;
