@@ -120,10 +120,11 @@
   function refuge(state, fid, from) {
     const near = S.links(state, from).filter((n) => state.cities[n] && state.cities[n].owner === fid);
     if (near.length) return near[0];
-    const here = S.place(state, from);
     const own = S.citiesOf(state, fid).filter((c) => c.id !== from);
     if (!own.length) return null;
-    return own.reduce((a, b) => (Math.hypot(b.x - here.x, b.y - here.y) < Math.hypot(a.x - here.x, a.y - here.y) ? b : a)).id;
+    // by true distance, not where the painting shown draws them
+    const d = (c) => S.nodeKm(state, from, c.id);
+    return own.reduce((a, b) => (d(b) < d(a) ? b : a)).id;
   }
 
 

@@ -1,7 +1,8 @@
-// Hand fixes on the terrain grid (C안). Edited with tools/grid-editor.html
+// Hand fixes on the terrain grid (C안). Edited with tools/grid-editor.html (지도·격자 편집기)
 // (it saves this whole file), or by hand. Read by js/gridroads.js.
 //   places: [id, name, lat, lon, kind, note?]  new places not in the game yet
-//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank)
+//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank); a place is
+//           drawn on 4안 and 5안 on its cell (ports too, though their cell makes no road)
 //   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)
 //   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)
 //   add:    [a, b, note?]  a road the grid must have, even through another place
@@ -74,18 +75,32 @@
       ["seohyang", "서향", 32.83, 108.23, "site", "한중군 서향현. 자오곡의 입구"],
     ],
     at: {
+      baqiu: [162, 162], // 파구
+      chaisang: [188, 156], // 시상
+      changyang: [237, 66], // 창양
+      chanling: [155, 156], // 잔릉
       chencang: [105, 106], // 진창
+      chibi: [170, 153], // 적벽
       dongjun: [182, 89], // 동군
+      guabu: [217, 128], // 과보
       hangu: [148, 100], // 함곡관
       hongnong: [142, 101], // 홍농
       hulao: [163, 100], // 호로관
       jingzhao: [121, 103], // 장안
       julu: [177, 70], // 거록
+      liekou: [274, 57], // 열구
+      louxian: [237, 134], // 누현
       nanjun: [155, 147], // 강릉
+      niuzhu: [212, 135], // 우저
       qiao: [186, 114], // 초군
+      ruxu: [208, 139], // 유수
       shangdang: [158, 76], // 상당
+      shangyu: [239, 150], // 상우
+      shiyang: [173, 146], // 석양
+      wankou: [198, 148], // 환구
       weijun: [174, 80], // 업
       wuchang: [173, 150], // 무창
+      wulin: [166, 154], // 오림
       wuzhang: [111, 106], // 오장원
       xiangyang: [152, 134], // 양양
       xinye: [154, 126], // 신야

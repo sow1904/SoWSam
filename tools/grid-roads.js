@@ -19,6 +19,7 @@ const g = S.gridOpen(S.GRID, fix);
 const res = S.gridRoads(g, S.gridPlaces(S.MAPS.main, S.FORT_SITES.main, fix), fix, { log: () => {} });
 const data = S.gridRoadData(g, res.placed, res.edges);
 data.stamp = stamp;
+data.at = S.gridPlaceLL(g, res.placed, fix, S.FORT_SITES.main); // where each place is drawn
 data.country = fix.country || {}; // 거점 whose city the user named
 if (S.gridStamp(S.GRID, fix) !== stamp) throw new Error("the road search changed the fixes");
 
@@ -28,7 +29,8 @@ const lines = [
   "// and js/data/grid-fix.js. Do not edit by hand: fix the grid in tools/grid-editor.html and",
   "// run the tool again. sites: new places [name, kind, lat, lon]. roads: [a, b, km,",
   "// roughness (plain-cell cost per km), line as lat, lon, lat, lon, ...]. country: places",
-  "// whose city the user named (else the nearest city by road).",
+  "// whose city the user named (else the nearest city by road). at: where each place is drawn",
+  "// on 4안 and 5안, the centre of its grid cell [lat, lon].",
   "(function () {",
   "  const S = (globalThis.SAM = globalThis.SAM || {});",
   "  S.GRID_ROADS = {",
@@ -37,6 +39,9 @@ const lines = [
   ...Object.entries(data.sites).map(([id, s]) => `      ${JSON.stringify(id)}: ${JSON.stringify(s)},`),
   "    },",
   `    country: ${JSON.stringify(data.country)},`,
+  "    at: {",
+  ...Object.entries(data.at).map(([id, ll]) => `      ${JSON.stringify(id)}: ${JSON.stringify(ll)},`),
+  "    },",
   "    roads: [",
   ...data.roads.map((r) => `      ${JSON.stringify(r)},`),
   "    ],",

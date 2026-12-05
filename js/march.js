@@ -462,7 +462,8 @@
     release(state, m);
     if (!own.length || !state.forces[m.force].alive) return; // the force is gone; the men scatter
     const here = S.place(state, from);
-    const to = own.reduce((a, b) => (Math.hypot(b.x - here.x, b.y - here.y) < Math.hypot(a.x - here.x, a.y - here.y) ? b : a));
+    const d = (c) => S.nodeKm(state, from, c.id); // by true distance, not where the painting shown draws them
+    const to = own.reduce((a, b) => (d(b) < d(a) ? b : a));
     S.launch(state, { kind: "return", force: m.force, path: [from, to.id], km: S.nodeKm(state, from, to.id), speed: m.troops ? S.unitSpeed(m.unit) : "officer",
       officers: team.map((o) => o.id), troops: m.troops, unit: m.unit, train: m.train, gold: m.gold, food: m.food, res: m.res, wounded: m.wounded, care: m.care, origin: from, target: to.id,
       ...shipsAboard(m) });
