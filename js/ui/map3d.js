@@ -26,6 +26,10 @@ const SUN = { az: 315, el: 35, i: 0.9 };
 // screen pixels at the spot looked at; off a little below (as the flat map).
 const HI = { on: 1.6, off: 1.4 };
 const SEASON_FADE = 2; // seconds, as the flat map
+// Building sizes on the ground: castles x3/4, strongholds, passes, ports,
+// sites and camps x1/2 of the first 3D sizes (the user's pick, 2026-12-05).
+// Flags, rings and labels follow; 거점 dots and armies keep their screen size.
+const ICON = { city: 0.75, other: 0.5 };
 const LOW_KEY = "sowsam.map3dLow"; // 저사양: half the mesh, no extra pixels
 const lowWanted = () => { try { return localStorage.getItem(LOW_KEY) === "1"; } catch (e) { return false; } };
 
@@ -665,9 +669,9 @@ function setup() {
   }
   // How far from a place an arrow starts or ends: clear of its building.
   function clearance(id) {
-    if (state.cities[id]) return 18;
+    if (state.cities[id]) return 18 * ICON.city;
     const f = state.forts && state.forts[id];
-    if (f) return f.kind === "pass" && f.built ? 15 : 12;
+    if (f) return Math.max(6, (f.kind === "pass" && f.built ? 15 : 12) * ICON.other);
     return 6;
   }
 
@@ -687,7 +691,7 @@ function setup() {
     for (const c of S.cityList(state)) {
       const icon = look.cityIcon(c), [iw, ih] = (ink ? look.CITY_ICONS4 : look.CITY_ICONS)[icon];
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? 0.78 : 1), h = (w * ih) / iw;
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? 0.78 : 1) * ICON.city, h = (w * ih) / iw;
       const p = W(c.x, c.y);
       const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}cities/${icon}.png`, { aniso: true })), p, w, h, 0.5, 0.4);
       sp.userData.id = c.id; sp.userData.tip = null;
@@ -703,13 +707,13 @@ function setup() {
       const p = W(f.x, f.y);
       let w, h, sp;
       if (f.kind === "camp") {
-        w = 18; h = 13.5;
+        w = 18 * ICON.other; h = 13.5 * ICON.other;
         sp = putSprite(pBuild.take(), spriteMat(tentTex()), p, w, h, 0.5, 0.25);
-        if (f.owner) flagOn(f.owner, p, h * 0.6, 13);
+        if (f.owner) flagOn(f.owner, p, h * 0.6, 13 * ICON.other);
       } else {
         const icon = look.fortIcon(f);
         const big = f.kind === "pass" && f.built ? (ink ? 2 : 1.5) : 1;
-        [w, h] = look.fortIcons()[icon].map((v) => v * big);
+        [w, h] = look.fortIcons()[icon].map((v) => v * big * ICON.other);
         sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png`, { aniso: true }), null, false, f.built ? 1 : 0.55), p, w, h, 0.5, 0.4);
         if (f.built && f.owner) flagOn(f.owner, p, h * 0.48, (h / big) * look.FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2));
       }
