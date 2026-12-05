@@ -84,6 +84,7 @@
       year: scenario.year,
       month: scenario.month,
       start: { year: scenario.year, month: scenario.month },
+      truceMonths: scenario.truce, // the opening truce (S.TRUCE_MONTHS unless the scenario says)
       seed: seed == null ? (Date.now() & 0x7fffffff) : seed,
       playerForce,
       forces: {},
@@ -238,6 +239,7 @@
     S.initCapitals(state);
     if (S.initCorps) S.initCorps(state, scenario); // the scenario's corps (js/corps.js)
     if (S.initWill) S.initWill(state, scenario); // the scenario's 원정 의지 (js/will.js)
+    if (S.initWars) S.initWars(state, scenario); // wars already begun (js/war.js)
     if (S.consolidate) S.consolidate(state); // soldiers beyond each city's cap join the main army (js/war.js)
     if (S.initStanding) S.initStanding(state); // fame, merit, seats at court (js/standing.js)
     S.addLog(state, `${state.year}년 ${state.month}월, ${scenario.title} 시나리오가 시작되었습니다.`, "sys");
@@ -250,7 +252,7 @@
   // The first year is a truce: the AI only expands into vacant cities.
   S.TRUCE_MONTHS = 12;
   S.monthsElapsed = (state) => (state.year - state.start.year) * 12 + state.month - state.start.month;
-  S.inTruce = (state) => S.monthsElapsed(state) < S.TRUCE_MONTHS;
+  S.inTruce = (state) => S.monthsElapsed(state) < (state.truceMonths != null ? state.truceMonths : S.TRUCE_MONTHS);
 
   S.addLog = function (state, text, kind) {
     state.logN = (state.logN || 0) + 1;
@@ -275,6 +277,12 @@
       if (!(ADJ[a] = ADJ[a] || []).includes(b)) ADJ[a].push(b);
       if (!(ADJ[b] = ADJ[b] || []).includes(a)) ADJ[b].push(a);
     };
+    // With the terrain grid (js/gridgame.js): cities a grid road reaches
+    // through strongholds and 거점 only.
+    if (S.MAP.grid) {
+      for (const [a, list] of Object.entries(S.MAP.grid.neighbors)) for (const b of list) join(a, b);
+      return;
+    }
     for (const [a, b] of S.MAP.roads) for (const x of ends(a)) for (const y of ends(b)) join(x, y);
   };
   S.neighbors = (cid) => ADJ[cid] || [];
@@ -813,7 +821,8 @@
   S.move = function (state, cid, targetCid, oids, troops, gold, food, res) {
     const c = S.place(state, cid);
     const t = S.place(state, targetCid);
-    const claim = t && S.isFort(state, targetCid) && t.built && !t.owner && t.troops <= 0;
+    // An empty stronghold is claimed; on an empty 거점 the convoy pitches a camp (js/sites.js).
+    const claim = t && ((S.isFort(state, targetCid) && t.built && !t.owner && t.troops <= 0) || (S.isSite && S.isSite(targetCid) && !S.isFort(state, targetCid)));
     if (!c || !t || (t.owner !== c.owner && !claim) || t === c) return fail("자기 세력의 다른 도시나 거점, 비어 있는 거점으로만 수송할 수 있습니다.");
     const route = S.route(state, cid, targetCid, "cargo");
     if (!route) return fail("아군 영토로 이어진 도시로만 수송할 수 있습니다.");

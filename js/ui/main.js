@@ -71,5 +71,5 @@
 
   UI.setupMapControls();
   UI.startClock();
-  UI.showTitle();
+  UI.loadAll();
 })(globalThis.SAM = globalThis.SAM || {});

@@ -33,6 +33,8 @@
     "guangyang|liaoxi": 1.5, // 노룡새, 조조의 오환 정벌길
     "liaoxi|liaodong": 1.4, "liaoxi|xuantu": 1.5, // 요택
     "hedong|shangdang": 1.3, "shangdang|taiyuan": 1.3, // 태항산
+    "henei|shangdang": 1.6, // 태항형: 천정관과 양장판, 조조가 206년 고간을 치러 넘은 길
+    "weijun|shangdang": 1.5, // 부구형: 업에서 서쪽으로 태항산을 넘는 길
     "changshan|taiyuan": 1.3, // 정형
   };
   const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
@@ -63,6 +65,9 @@
   // one split by a stronghold)?
   S.isWaterRoad = function (state, a, b) {
     if (WATER_ROAD[key(a, b)]) return true;
+    // With the terrain grid the water road is the grid road between its two
+    // cities, which may pass strongholds and 거점 (js/gridgame.js).
+    if (S.MAP && S.MAP.grid) return S.MAP.grid.water.has(key(a, b));
     const f = state && state.forts && (state.forts[a] || state.forts[b]);
     if (!f || f.road.length < 2) return false;
     const city = f.id === a ? b : a;
@@ -76,6 +81,7 @@
     return baseRough(state, a, b);
   };
   function baseRough(state, a, b) {
+    if (S.MAP && S.MAP.grid) return network(state).rough[key(a, b)] || 1;
     const f = (state && state.forts && (state.forts[a] || state.forts[b])) || null;
     if (!f || (S.isWaypoint && S.isWaypoint(f))) return ROUGH_KEYED[key(a, b)] || 1;
     const city = f.id === a ? b : a;
@@ -104,7 +110,7 @@
   S.nodeLL = function (state, id) {
     const c = S.MAP.cities[id];
     if (c) return [c[3], c[4]];
-    const f = state && state.forts && state.forts[id];
+    const f = (state && state.forts && state.forts[id]) || (S.siteNode && S.siteNode(id));
     return f ? [f.lat, f.lon] : [0, 0];
   };
   // Road length between two neighbouring commanderies.
@@ -143,7 +149,8 @@
   S.today = (state) => S.monthsElapsed(state) * S.DAYS_PER_MONTH + (state.day || 1) - 1;
 
   // ---------- the road network ----------
-  S.place = (state, id) => state.cities[id] || (state.forts && state.forts[id]) || null;
+  // A 거점 of the terrain grid is a place too: an empty point on the road (js/gridgame.js).
+  S.place = (state, id) => state.cities[id] || (state.forts && state.forts[id]) || (S.siteNode && S.siteNode(id)) || null;
   S.isFort = (state, id) => !!(state.forts && state.forts[id]);
   S.placeName = (state, id) => (S.place(state, id) || { name: "?" }).name;
 
@@ -161,7 +168,15 @@
       if (!(links[b] = links[b] || []).includes(a)) links[b].push(a);
       rough[key(a, b)] = r;
     };
-    for (const [a, b] of S.MAP.roads) {
+    const G = S.MAP.grid;
+    if (G) {
+      // The terrain grid's roads (js/gridgame.js): strongholds and 거점 are
+      // places of their own on them, built or not (an empty one is passed).
+      for (const L of Object.values(G.links)) { link(L.a, L.b, L.r); km[key(L.a, L.b)] = L.gameKm; }
+      // Hand roads to a port (합비 to 유수구) stay.
+      for (const [a, b] of S.MAP.roads) if ([a, b].some((id) => S.isPort(state, id))) link(a, b, ROUGH_KEYED[key(a, b)] || 1);
+    }
+    for (const [a, b] of G ? [] : S.MAP.roads) {
       // A road to a stronghold that is not yet built leads nowhere.
       if ([a, b].some((id) => !S.MAP.cities[id] && !(state.forts && state.forts[id] && state.forts[id].built))) continue;
       const r = ROUGH_KEYED[key(a, b)] || 1;
@@ -174,7 +189,7 @@
     // every other port they share.
     // 길목 터 (js/forts.js): a road of their own through the site, built or not.
     for (const f of Object.values(state.forts || {})) {
-      if (!S.isWaypoint(f)) continue;
+      if (G || !S.isWaypoint(f)) continue;
       const [a, b] = f.road;
       link(a, f.id, ROUGH_KEYED[key(a, f.id)] || 1);
       link(f.id, b, ROUGH_KEYED[key(f.id, b)] || 1);
@@ -184,7 +199,7 @@
       link(p.road[0], p.id, 1);
       for (const q of ports) if (p.id < q.id && S.isPortLink(p.id, q.id)) link(p.id, q.id, S.WATERWAY.rough);
     }
-    net = { state, ver: state.fortVer || 0, map: S.MAP, links, rough, km };
+    net = { state, ver: state.fortVer || 0, map: S.MAP, links, rough, km, leg: {} };
     return net;
   }
   S.links = (state, id) => network(state).links[id] || [];
@@ -203,7 +218,13 @@
   };
   // A leg of a path: along a link if there is one, else across country.
   // On the 장강 the current makes the way down shorter than the way up.
-  S.legKm = (state, a, b) => (a === b ? 0 : S.links(state, a).includes(b) ? Math.round(S.linkKm(state, a, b) * S.currentMul(a, b)) : S.nodeKm(state, a, b));
+  S.legKm = function (state, a, b) {
+    if (a === b) return 0;
+    const n = network(state), k = a + ">" + b;
+    let v = n.leg[k];
+    if (v === undefined) v = n.leg[k] = (n.links[a] || []).includes(b) ? Math.round(S.linkKm(state, a, b) * S.currentMul(a, b)) : S.nodeKm(state, a, b);
+    return v;
+  };
   S.pathKm = (state, path) => path.slice(1).reduce((s, id, i) => s + S.legKm(state, path[i], id), 0);
 
   // Who may pass a place: own cities; own, allied or abandoned strongholds.
@@ -215,18 +236,47 @@
     return (!p.owner && p.troops <= 0) || (!!p.owner && S.allied(state, force, p.owner));
   };
 
+  // A small binary heap of [distance, id] for the searches below (the grid's
+  // 거점 made the network too big to scan for the nearest each time).
+  function heap() {
+    const h = [];
+    return {
+      get size() { return h.length; },
+      push(d, id) {
+        h.push([d, id]);
+        for (let i = h.length - 1; i > 0;) { const j = (i - 1) >> 1; if (h[j][0] <= h[i][0]) break; [h[i], h[j]] = [h[j], h[i]]; i = j; }
+      },
+      pop() {
+        const top = h[0], last = h.pop();
+        if (h.length) {
+          h[0] = last;
+          for (let i = 0; ;) {
+            const l = 2 * i + 1, r = l + 1;
+            let m = i;
+            if (l < h.length && h[l][0] < h[m][0]) m = l;
+            if (r < h.length && h[r][0] < h[m][0]) m = r;
+            if (m === i) break;
+            [h[i], h[m]] = [h[m], h[i]]; i = m;
+          }
+        }
+        return top;
+      },
+    };
+  }
+  S.minHeap = heap;
   function shortest(state, from, stopAt) {
     const owner = S.place(state, from).owner;
-    const dist = { [from]: 0 }, prev = {}, done = new Set();
-    for (;;) {
-      let cur = null;
-      for (const id in dist) if (!done.has(id) && (cur === null || dist[id] < dist[cur])) cur = id;
-      if (cur === null || cur === stopAt) break;
+    const dist = { [from]: 0 }, prev = {}, done = new Set(), q = heap();
+    q.push(0, from);
+    while (q.size) {
+      const [dc, cur] = q.pop();
+      if (done.has(cur) || dc > dist[cur]) continue;
+      if (cur === stopAt) break;
       done.add(cur);
       for (const n of S.links(state, cur)) {
         if (done.has(n) || !S.passable(state, n, owner)) continue;
         const d = dist[cur] + S.legKm(state, cur, n);
-        if (!(n in dist) || d < dist[n]) { dist[n] = d; prev[n] = cur; }
+        if (!(n in dist) || d < dist[n]) { dist[n] = d; prev[n] = cur; q.push(d, n); }
       }
     }
     return { dist, prev };
@@ -261,6 +311,7 @@
   // is followed (a place reached more than one way: the shortest is kept).
   // Returns [{ id, path, km, days }].
   S.attackTargets = function (state, from) {
+    if (S.MAP.grid) return gridTargets(state, from);
     const me = S.place(state, from).owner;
     const best = {}, seen = {};
     const walk = (path, depth) => {
@@ -278,14 +329,49 @@
       if (!S.passable(state, cur, me)) { hit(); return; }
       if (depth >= 20) return;
       const next = S.links(state, cur).filter((x) => x !== prev && !path.includes(x));
-      // A road goes on one way; a port's waters go every way.
-      for (const n of S.isPort(state, cur) ? next : next.slice(0, 1)) walk(path.concat([n]), depth + 1);
+      // A road goes on one way; a port's waters go every way, and so do the
+      // grid's roads at a stronghold or 거점 where they meet.
+      for (const n of S.isPort(state, cur) || S.MAP.grid ? next : next.slice(0, 1)) walk(path.concat([n]), depth + 1);
     };
     for (const first of S.links(state, from)) walk([from, first], 0);
     const out = Object.values(best);
     for (const t of out) t.days = S.travelDays(t.km, "army");
     return out;
   };
+
+  // The same on the terrain grid's roads (js/gridgame.js), where roads meet
+  // at strongholds and 거점: the nearest way past empty or friendly places
+  // to each place that stops us. An army may go round enemy cities to one
+  // behind them, at a price (js/sites.js, 우회의 대가) that the computer
+  // weighs before it goes (S.bypassRisk in judgeWay, js/war.js).
+  function gridTargets(state, from) {
+    const me = S.place(state, from).owner;
+    const dist = { [from]: 0 }, prev = {}, done = new Set(), q = heap(), best = {};
+    q.push(0, from);
+    while (q.size) {
+      const [dc, cur] = q.pop();
+      if (done.has(cur) || dc > dist[cur]) continue;
+      done.add(cur);
+      if (cur !== from) {
+        const p = S.place(state, cur);
+        if (state.cities[cur]) {
+          if (p.owner !== me && !S.allied(state, me, p.owner)) best[cur] = true;
+          continue;
+        }
+        if (!S.passable(state, cur, me)) { best[cur] = true; continue; }
+      }
+      for (const n of S.links(state, cur)) {
+        if (done.has(n)) continue;
+        const d = dc + S.legKm(state, cur, n);
+        if (!(n in dist) || d < dist[n]) { dist[n] = d; prev[n] = cur; q.push(d, n); }
+      }
+    }
+    return Object.keys(best).map((id) => {
+      const path = [id];
+      while (path[0] !== from) path.unshift(prev[path[0]]);
+      return { id, path, km: dist[id], days: S.travelDays(dist[id], "army") };
+    });
+  }
 
   // ---------- on the road ----------
   // kind: "army" marches on an enemy place; "move" carries officers and goods
@@ -327,6 +413,8 @@
       const leg = S.legKm(state, m.path[i - 1], m.path[i]);
       if (want <= leg || i === m.path.length - 1) {
         const f = leg ? clamp(want / leg, 0, 1) : 1;
+        // Along the drawn line of a grid road.
+        if (S.MAP.grid && S.roadPoint && S.MAP.grid.links[key(m.path[i - 1], m.path[i])]) return S.roadPoint(state, m.path[i - 1], m.path[i], f);
         return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f };
       }
       want -= leg;

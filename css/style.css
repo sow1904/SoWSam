@@ -143,6 +143,27 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minma
 #map { touch-action: none; cursor: grab; user-select: none; }
 #mapBase.moving, #map.moving { will-change: transform; }
 #map:active { cursor: grabbing; }
+/* The 3D map (js/ui/map3d.js): a WebGL picture, names over it as HTML. */
+#map3d { position: absolute; inset: 0; display: none; overflow: hidden; cursor: grab; user-select: none; }
+body.map3d #map3d { display: block; }
+body.map3d #map, body.map3d #mapBase { display: none; }
+#map3d:active { cursor: grabbing; }
+#map3d canvas { display: block; }
+#map3d .m3-labels { position: absolute; inset: 0; pointer-events: none; }
+.m3-label { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: auto; cursor: pointer; translate: -50% 0;
+  font-weight: 700; color: #fff8e6; text-shadow: 0 0 3px #1d1a16, 0 0 3px #1d1a16, 0 0 2px #1d1a16; line-height: 1; will-change: transform; }
+.m3-label > * { pointer-events: none; }
+.m3-label.city { font-size: 12px; translate: -50% 1px; }
+.m3-label.fort { font-size: 11px; translate: -50% 1px; }
+.m3-label.fort.site { opacity: 0.7; }
+.m3-label.mine { color: #ffd27a; }
+.m3-label.sel { color: #ffe9a8; text-shadow: 0 0 3px #000, 0 0 6px #7a5a10, 0 0 2px #000; }
+.m3-label.troops { font-size: 10px; font-weight: 800; color: #fbf1d0; translate: -50% 7px; pointer-events: none; text-shadow: 0 0 2px #15161f, 0 0 2px #15161f, 0 0 1px #15161f; }
+#map3d .m3-tip { position: absolute; left: 0; top: 0; padding: 3px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2;
+  background: rgba(31, 25, 18, 0.95); color: var(--ink); border: 1px solid #6a5433; border-radius: 3px; }
+#map3d .m3-tip.hidden { display: none; }
+body.panorama #map3d .m3-labels { display: none; }
+body.panorama #map3d { cursor: default; }
 #panel {
   grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
   background: var(--panel); border-right: 1px solid #000; box-shadow: inset -1px 0 0 #6a5433, inset -3px 0 0 var(--panel), inset -4px 0 0 #3d3020;
@@ -254,7 +275,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minma
 #map.panorama .march text { display: inline; }
 body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { display: none; } /* the 전황 fills the side */
 .river { fill: none; stroke: var(--river); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
-.road { stroke: var(--road); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.7; }
+.road { stroke: var(--road); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.7; fill: none; stroke-linejoin: round; }
 .road.hl { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; }
 .fort { cursor: pointer; }
 .fort .fnode { stroke: #2a2014; stroke-width: 1.2; }
@@ -294,6 +315,22 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 #map.terrain .road { stroke-width: calc(2.2px * var(--k, 1)); stroke-dasharray: calc(6px * var(--k, 1)) calc(4px * var(--k, 1)); }
 #map.terrain .road.sea-road { stroke-dasharray: calc(2px * var(--k, 1)) calc(6px * var(--k, 1)); }
 #map.terrain .road.hl { stroke-width: calc(3.5px * var(--k, 1)); stroke-dasharray: none; }
+/* 거점 (js/gridgame.js): small points on the roads */
+.site-dot { fill: var(--road); opacity: 0.8; }
+.site-pt { cursor: pointer; }
+.pennant { stroke: #2a2014; stroke-width: 0.8; stroke-linejoin: round; }
+.camp .tent { fill: #e4d3ad; stroke: #2a2014; stroke-width: 1.2; stroke-linejoin: round; }
+.camp .tent-door { fill: #4a3a28; }
+.site-hit { fill: transparent; r: calc(9px * var(--k, 1)); }
+.site-pt:hover .site-dot, .site-pt.sel .site-dot { fill: #ffcf5a; opacity: 1; }
+/* Arrows from the place picked to the places next to it on the roads. */
+.nb-arrow, .nb-arrow-target, .nb-arrow-sea { fill: none; stroke: #ffcf5a; stroke-width: calc(2.6px * var(--k, 1)); stroke-linecap: round; opacity: 0.95; pointer-events: none; filter: drop-shadow(0 0 calc(1.5px * var(--k, 1)) rgba(0, 0, 0, 0.7)); }
+.nb-arrow-target { stroke: #ff6a4d; }
+.nb-arrow-sea { stroke: #9fdcff; stroke-dasharray: calc(5px * var(--k, 1)) calc(4px * var(--k, 1)); }
+.nb-head path { fill: #ffcf5a; }
+.nb-head-target path { fill: #ff6a4d; }
+.nb-head-sea path { fill: #9fdcff; }
+#map.terrain .site-dot { fill: rgba(225, 215, 190, 0.9); stroke: rgba(60, 45, 30, 0.6); stroke-width: calc(1px * var(--k, 1)); r: calc(3px * var(--k, 1)); }
 #map.terrain .mroute { stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(2px * var(--k, 1)) calc(5px * var(--k, 1)); }
 #map.terrain .mroute.threat { stroke-width: calc(3px * var(--k, 1)); }
 #map.terrain .city text, #map.terrain .fort text { fill: #fff8e6; stroke: #1d1a16; stroke-width: 3.5px; }
@@ -484,6 +521,11 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 #modal .box.menubox { max-width: 460px; }
 .mainmenu { display: grid; gap: 10px; max-width: 260px; margin: 26px auto 14px; }
 .mainmenu button { padding: 13px 0; font-size: 18px; letter-spacing: 6px; }
+/* The loading window before the title (js/ui/menu.js UI.loadAll). */
+.loading { margin: 30px auto 14px; max-width: 300px; min-height: 96px; }
+.loadbar { height: 8px; border: 1px solid var(--line); border-radius: 4px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.loadbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold2)); transition: width 0.15s; }
+.hint.warn { color: var(--bad); }
 .hint.center { text-align: center; }
 #modal .box.scnbox { max-width: 1060px; }
 .scn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0 8px; }
@@ -542,6 +584,8 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 
 /* The season's map dissolving in over the last (js/ui/map.js); keep in step with UI.SEASON_FADE_MS. */
 .terrain-fade { transition: opacity 2s ease-in-out; pointer-events: none; }
+/* The 4096 picture over the 2048 at a close zoom (js/ui/map.js terrainDetail). */
+.terrain-hi { transition: opacity .5s ease-in-out; pointer-events: none; }
 
 /* The fall of a force (js/ui/seasons.js UI.showCollapse). */
 #collapsePop { position: fixed; inset: 0; z-index: 61; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.55); cursor: pointer; }

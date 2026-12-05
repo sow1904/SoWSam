@@ -60,7 +60,8 @@
   UI.stat = (label, value) => `<div><span>${label}</span><b>${value}</b></div>`;
   // A small "?" that shows its text when the pointer rests on it.
   UI.helpTip = (text) => `<span class="help" title="${text.replace(/"/g, "&quot;")}">?</span>`;
-  UI.placeLabel = (id) => (S.isFort(state, id) ? `${state.forts[id].name}(${S.FORT_KINDS[state.forts[id].kind]})` : state.cities[id].name);
+  UI.placeLabel = (id) => (S.isFort(state, id) ? `${state.forts[id].name}(${S.FORT_KINDS[state.forts[id].kind]})`
+    : S.isSite && S.isSite(id) ? `${S.siteNode(id).name}(거점, 진을 침)` : state.cities[id].name);
 
   // Write markup only when it differs from what is there: most redraws change
   // nothing, and leaving the page alone keeps scrolling and hovering steady.
@@ -148,6 +149,8 @@
     UI.renderClock();
   };
   UI.openCity = function (id) {
+    // A 거점 has no window: picking it shows its roads and a line in the panel.
+    if (S.isSite && S.isSite(id) && !S.isFort(state, id)) { UI.selected = id; UI.winOpen = false; UI.renderAll(); return; }
     if (UI.selected !== id) UI.tab = "cmd";
     UI.selected = id;
     UI.winOpen = true;

@@ -8,11 +8,12 @@
 (function (S) {
   const fail = (msg) => ({ ok: false, msg });
 
-  S.FORT_KINDS = { pass: "관문", fort: "요새", port: "항구" };
+  S.FORT_KINDS = { pass: "관문", fort: "요새", port: "항구", camp: "진" };
   S.FORT_STATS = {
     pass: { wallMax: 1600, troops: 1500 }, // the lie of the land does most of the work
     fort: { wallMax: 1200, troops: 2000 }, // high walls and deep stores
     port: { wallMax: 500, troops: 2000 }, // a stockade on the shore
+    camp: { wallMax: 300, troops: 0 }, // 진: a camp on a 거점 (js/sites.js)
   };
   // Ports (항구): strongholds on a great river or the sea where ships are
   // built and kept. A port stands by its city (a road on land) and reaches
@@ -80,9 +81,15 @@
       hangu: ["함곡관", "pass", "henan", "hongnong", "henan", 34.73, 112.12, true], // 후한의 함곡관은 신안
       tongguan: ["동관", "pass", "hongnong", "jingzhao", "hongnong", 34.6, 110.3, true],
       chencang: ["진창", "fort", "youfufeng", "hanzhong", "youfufeng", 34.35, 107.37, true], // 산관을 함께 지킴
-      yangping: ["양평관", "pass", "hanyang", "hanzhong", "hanzhong", 33.15, 106.1, true], // 기산도가 한중으로 드는 곳
+      yangping: ["양평관", "pass", "hanyang", "hanzhong", "hanzhong", 33.15, 106.55, true], // 면현 옛 성 서쪽: 기산도가 한중으로 들고, 금우도가 가맹관으로 갈라지는 곳
       jiameng: ["가맹관", "pass", "hanzhong", "guanghan", "guanghan", 32.3, 105.8, true],
       jiange: ["검각", "pass", "hanzhong", "guanghan", "guanghan", 32.0, 105.5, false],
+      // Passes the user first placed as 거점 in the grid editor (js/data/grid-fix.js),
+      // made real passes as 동관 (the user's request, 2026-12-05).
+      mugwan: ["무관", "pass", "jingzhao", "nanyang", "jingzhao", 33.28, 111.09, true], // 관중 4대 관문: 장안에서 상락을 지나 남양으로
+      igwolgwan: ["이궐관", "pass", "henan", ["yingchuan", "nanyang"], "henan", 34.36, 112.47, true], // 낙양 남쪽, 184년 팔관의 하나
+      hogwan: ["호관", "pass", "shangdang", "weijun", "shangdang", 36.6, 113.64, true], // 상당군 호관현: 상당에서 태항산을 넘어 업으로
+      myeonjukgwan: ["면죽관", "pass", "guanghan", "shujun", "guanghan", 31.75, 104.21, true], // 성도평원 들머리 (면죽, 263년 제갈첨)
       yiling: ["이릉", "fort", "badong", "nanjun", "nanjun", 30.7, 111.3, true], // 삼협이 끝나는 곳
       yijing: ["역경", "fort", "zhuo", "hejian", "hejian", 38.95, 116.05, false],
       hefei: ["합비", "fort", "jiujiang", "lujiang", "jiujiang", 31.86, 117.27, true],
@@ -158,6 +165,8 @@
       if (!sites[id] && state.forts[id].kind === "port") { delete state.forts[id]; state.fortVer = (state.fortVer || 0) + 1; }
     }
     for (const [id, site] of Object.entries(sites)) {
+      // (a camp pitched on a 거점 that has since become a stronghold gives way to it)
+      if (state.forts[id] && state.forts[id].kind === "camp" && site[1] !== "camp") delete state.forts[id];
       if (state.forts[id]) { Object.assign(state.forts[id], { road: S.siteRoad(site), name: site[0], way: !!site[8] }); continue; }
       stockPort(state, state.forts[id] = newFort(state, id, site));
       state.fortVer = (state.fortVer || 0) + 1;
@@ -220,7 +229,9 @@
       if (f.wall < f.wallMax) f.wall = Math.min(f.wallMax, f.wall + 20);
       if (!f.owner || f.troops <= 0) continue;
       const need = S.foodUse(f.troops);
-      const src = S.links(state, f.id).map((id) => state.cities[id]).filter((c) => c && c.owner === f.owner).sort((a, b) => b.food - a.food)[0];
+      // A camp eats from the nearest own city within reach (js/sites.js).
+      const src = f.kind === "camp" ? S.campSource(state, f)
+        : S.links(state, f.id).map((id) => state.cities[id]).filter((c) => c && c.owner === f.owner).sort((a, b) => b.food - a.food)[0];
       if (src && f.food < need * 3) {
         const amt = Math.min(src.food, need * 3 - f.food);
         src.food -= amt;

@@ -37,16 +37,11 @@
   // zoom^(1-ICON.keep) only), so crowded places come apart when zoomed in.
   // why: the user's design; the land is true to scale and 낙양's neighbours
   // sit close together.
-  // How much of their on-screen size each kind keeps (keep 1: all of it,
-  // 0: drawn to the map's scale): names, ports and armies most; passes and
-  // forts less; castles least, so they grow as the map comes closer.
+  // Names, 거점 and armies keep most of their size on screen. Buildings
+  // (castles, forts, passes, ports) are drawn to the map's scale: they no
+  // longer change size with the zoom (the user's choice, 2026-12-05; the
+  // sizes themselves wait for the user's look at the 3D map).
   const ICON = { keep: 0.8, ref: 1, min: 0.35, max: 1.15 };
-  // At the closest zoom (3.5) forts stand about twice and ports one and a
-  // half times as large on screen as they first did (the user's choice).
-  const FORT = { keep: 0.05, min: 0.9, max: 1.15 };
-  const PASS = { keep: 0.6, min: 0.45, max: 1.15 }; // passes are drawn twice as large already
-  const PORT = { keep: 0.48, min: 0.5, max: 1.15 };
-  const CITY = { keep: 0.3, min: 0.6, max: 1 };
   UI.iconK = 1; UI.fortK = 1; UI.cityK = 1; UI.portK = 1; UI.passK = 1;
   const kOf = (zoom, I) => (UI.panorama ? 1 : Math.min(I.max, Math.max(I.min, Math.pow(ICON.ref / zoom, I.keep))));
   const iconKOf = (zoom) => kOf(zoom, ICON);
@@ -98,21 +93,51 @@
     svg.classList.toggle("far", view.zoom < 0.75);
     for (const x of both()) x.classList.toggle("panorama", UI.panorama);
     miniBox();
+    terrainDetail();
     // A new zoom: the icons are drawn again at their new scale.
     document.body.classList.toggle("panorama", UI.panorama); // the side panel and the small map step aside (css)
     const r2 = (x) => Math.round(x * 100) / 100;
-    const k = r2(iconKOf(view.zoom)), kf = r2(kOf(view.zoom, FORT)), kc = r2(kOf(view.zoom, CITY)), kp = r2(kOf(view.zoom, PORT)), ka = r2(kOf(view.zoom, PASS));
+    const k = r2(iconKOf(view.zoom));
     svg.style.setProperty("--k", k); // lines (css/style.css)
-    if (k !== UI.iconK || kf !== UI.fortK || kc !== UI.cityK || kp !== UI.portK || ka !== UI.passK) {
-      UI.iconK = k; UI.fortK = kf; UI.cityK = kc; UI.portK = kp; UI.passK = ka;
+    if (k !== UI.iconK) {
+      UI.iconK = k;
       if (state) requestAnimationFrame(() => UI.renderMap());
     }
   }
 
+  // ---------- the finer picture for a close zoom ----------
+  // A painting with a 4096 copy (T.hi: 4안 and 5안) shows it over the 2048 once the
+  // map is zoomed in this close (screen pixels per map pixel), and lets it go
+  // a little below, so it does not flicker at the edge. The 4096 is fetched
+  // only when first wanted and shown, fading in, once it has come.
+  // why: the user's choice; the 2048 keeps the classic grain, the 4096 is
+  // sharper close up.
+  const HI_ZOOM = { on: 1.6, off: 1.4 };
+  function terrainDetail() {
+    const T = S.MAP && S.MAP.terrain, base = $("#mapBase"), hi = base && base.querySelector(".terrain-hi");
+    if (!hi || !T || !T.hi || !state) return;
+    const want = T.hi[S.seasonOf ? S.seasonOf(state.month) : 1];
+    hi.__on = !UI.panorama && view.zoom >= (hi.__on ? HI_ZOOM.off : HI_ZOOM.on);
+    if (!hi.__on || hi.getAttribute("href") !== want) hi.style.opacity = "0";
+    if (!hi.__on) return;
+    if (hi.getAttribute("href") === want) { hi.style.opacity = "1"; return; }
+    if (hi.__loading === want) return;
+    hi.__loading = want;
+    const im = new Image();
+    im.onload = () => {
+      if (hi.__loading !== want || !hi.isConnected) return;
+      hi.__loading = null;
+      // the old season fades out first, so the new one does not snap in under the eye
+      const swap = () => { hi.setAttribute("href", want); terrainDetail(); };
+      if (hi.getAttribute("href")) setTimeout(swap, 500); else swap();
+    };
+    im.src = want;
+  }
+
   // ---------- which painting of the map (S.MAP_ART, js/data/map.js) ----------
   const ART_KEY = "sowsam.mapArt";
-  // 4안 (ink and colour) by default; 2안 is the classic-game look, a choice in 시스템.
-  try { S.setMapArt(+localStorage.getItem(ART_KEY) === 2 ? 2 : 4); } catch (e) { S.setMapArt(4); }
+  // 4안 (ink and colour) by default; 5안 (the classic-game look) is a choice in 시스템.
+  try { S.setMapArt(+localStorage.getItem(ART_KEY) === 5 ? 5 : 4); } catch (e) { S.setMapArt(4); }
   UI.setMapArt = function (n) {
     S.setMapArt(n, state);
     try { localStorage.setItem(ART_KEY, String(S.MAP_ART)); } catch (e) { /* not kept */ }
@@ -124,18 +149,55 @@
     if (state) UI.renderAll();
   };
 
+  // ---------- 3D or flat ----------
+  // The 3D map (js/ui/map3d.js, a module that sets UI.map3d once three.js and
+  // the heights have loaded) is the default; the flat SVG map below stays as
+  // a choice in 시스템 and as the fallback when 3D cannot start (no WebGL).
+  // why: the user's choice (2026-12-05).
+  const MAP3D_KEY = "sowsam.map3d";
+  UI.map3dWanted = () => { try { return localStorage.getItem(MAP3D_KEY) !== "0"; } catch (e) { return true; } };
+  UI.map3dOn = () => !!(UI.map3d && UI.map3d.ready && UI.map3dWanted());
+  // Opened as a file (file://), the browser runs no module and lets WebGL use
+  // no picture from disk, so 3D cannot start: say so, and how to open it
+  // (SoWSam.bat at the top of the game's folder serves it on localhost).
+  if (location.protocol === "file:" && !UI.map3d) UI.map3d = { ready: false, error: "파일로 직접 열면 브라우저가 막습니다. SoWSam.bat로 여세요" };
+  UI.setMap3d = function (on) {
+    // The other map opens over the land this one shows (the user's wish, 2026-12-05).
+    const was3d = UI.map3dOn(), keep = state && !UI.panorama
+      ? (was3d ? UI.map3d.center() : { x: view.x + view.w / 2, y: view.y + view.h / 2 }) : null;
+    try { localStorage.setItem(MAP3D_KEY, on ? "1" : "0"); } catch (e) { /* not kept */ }
+    if (UI.panorama) { // each map comes back from 전도 감상 first
+      if (UI.map3d && UI.map3d.panorama) UI.map3d.panorama(false);
+      UI.panorama = false;
+      document.body.classList.remove("panorama");
+      for (const x of both()) x.classList.remove("panorama");
+    }
+    const mini = $("#miniNav");
+    if (mini) mini.remove();
+    const map = $("#map");
+    if (map) map.dataset.base = "";
+    if (state) UI.renderAll();
+    if (keep && UI.map3dOn() !== was3d) {
+      if (UI.map3dOn()) UI.map3d.lookAt(keep.x, keep.y, false);
+      else UI.centerOn(keep);
+    }
+  };
+
   // ---------- the small map in the corner ----------
   // The whole land at a glance (assets/map/mini.jpg), the cities in their
   // owners' colours, and a box for what the big map shows. A press or drag
   // on it moves the big map there. It folds away; the choice is remembered.
   const MINI_KEY = "sowsam.minimap";
   const miniOpen = () => { try { return localStorage.getItem(MINI_KEY) !== "0"; } catch (e) { return true; } };
+  // The land the big map shows: its four corners (the 3D map's view is a
+  // trapezoid, wider at the far side).
   function miniBox() {
     const box = $("#miniNav .view");
     if (!box) return;
-    box.setAttribute("x", view.x); box.setAttribute("y", view.y);
-    box.setAttribute("width", view.w); box.setAttribute("height", view.h);
+    const q = UI.map3dOn() ? UI.map3d.footprint() : [[view.x, view.y], [view.x + view.w, view.y], [view.x + view.w, view.y + view.h], [view.x, view.y + view.h]];
+    if (q) box.setAttribute("points", q.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
   }
+  UI.miniBox = miniBox;
   function renderMini() {
     const T = S.MAP && S.MAP.terrain;
     let el = $("#miniNav");
@@ -145,7 +207,7 @@
       el.id = "miniNav";
       el.innerHTML = `<button class="fold" title="작은 지도 접기·펴기"></button>` +
         `<svg viewBox="0 0 ${T.w} ${T.h}" preserveAspectRatio="none"><image href="${T.mini}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>` +
-        `<g class="dots"></g><rect class="view"/></svg>`;
+        `<g class="dots"></g><polygon class="view"/></svg>`;
       $("#mapWrap").appendChild(el);
       el.querySelector(".fold").addEventListener("click", () => {
         const open = el.classList.contains("folded");
@@ -157,13 +219,14 @@
       const go = (ev) => {
         const r = pic.getBoundingClientRect();
         const x = ((ev.clientX - r.left) / r.width) * T.w, y = ((ev.clientY - r.top) / r.height) * T.h;
+        if (UI.map3dOn()) { UI.map3d.lookAt(x, y, false); return; }
         view.x = x - view.w / 2;
         view.y = y - view.h / 2;
         previewView();
       };
       pic.addEventListener("pointerdown", (ev) => { held = ev.pointerId; try { pic.setPointerCapture(ev.pointerId); } catch (e) { /* not a live pointer */ } go(ev); ev.stopPropagation(); });
       pic.addEventListener("pointermove", (ev) => { if (held === ev.pointerId) go(ev); });
-      pic.addEventListener("pointerup", (ev) => { if (held === ev.pointerId) { held = null; applyView(); } });
+      pic.addEventListener("pointerup", (ev) => { if (held === ev.pointerId) { held = null; if (!UI.map3dOn()) applyView(); } });
       foldMini(miniOpen());
     }
     UI.setHTML(el.querySelector(".dots"), S.cityList(state).map((c) =>
@@ -176,8 +239,10 @@
     el.querySelector(".fold").textContent = open ? "▾ 접기" : "▴ 작은 지도";
     $("#mapWrap").classList.toggle("has-mini", open);
   }
-  UI.applyView = applyView;
+  UI.renderMini = renderMini;
+  UI.applyView = () => { if (UI.map3dOn()) UI.map3d.resize(); else applyView(); };
   UI.centerOn = function (c) {
+    if (UI.map3dOn()) { UI.map3d.lookAt(c.x, c.y, true); return; }
     const r = mapRect();
     view.x = c.x - r.width / view.zoom / 2;
     view.y = c.y - r.height / view.zoom / 2;
@@ -230,7 +295,7 @@
       if (drag && UI.dragged) applyView();
       drag = null;
     });
-    window.addEventListener("resize", () => state && applyView());
+    window.addEventListener("resize", () => state && UI.applyView());
   };
 
   // City icons by tier (1-5), each with a ruined form; the Han capital and an
@@ -246,7 +311,11 @@
     c1: [215, 157], c2: [215, 176], c3: [215, 176], c4: [215, 190], c5: [215, 189], palace: [220, 186],
     c1_ruin: [215, 157], c2_ruin: [215, 165], c3_ruin: [215, 164], c4_ruin: [215, 177], c5_ruin: [218, 189], palace_ruin: [215, 187],
   };
-  const art4 = () => S.MAP_ART === 4;
+  // 4안 and 5안 lie on the same land: places, flags and province names are
+  // 4안's. 4안 draws its own ink icons; 5안 the classic castles of
+  // assets/cities and assets/forts (the user's choice, from the old 2안).
+  const geoArt = () => S.MAP_ART === 4 || S.MAP_ART === 5;
+  const inkIcons = () => S.MAP_ART === 4;
   // A glyph drawn about its place at the icons' scale (UI.iconK).
   const scaleAt = (p, k = UI.iconK) => (k === 1 ? "" : ` transform="translate(${p.x} ${p.y}) scale(${k}) translate(${-p.x} ${-p.y})"`);
   // 세력 깃발 (4안): a flag on a corner of the building, its cloth dyed the
@@ -276,23 +345,6 @@
   // Where each painting puts some province names (the user's choice): [city
   // a, city b (the midpoint; or a alone; or a list of cities, their centre),
   // then dx, dy from it or from the centre]. A name is about 50 wide.
-  const PROV_AT2 = {
-    liang: ["wuwei", null, 0, -70], // above 무위
-    yong: ["youfufeng", null, 0, -70], // above 우부풍
-    nanzhong: ["zangke", "yizhoujun"],
-    jingnan: ["wuling", "lingling"],
-    jingbei: ["nanyang", "xincheng"], // 남양 and 상용
-    sili: ["hongnong", null, 0, 70], // below 홍농
-    bing: ["xihe", "yanmen"],
-    you: ["guangyang", "bohai"],
-    ji: ["pingyuan", "weijun"], // 평원 and 업
-    qing: ["qiguo", "donglai"],
-    xu: ["donghai", "guangling"],
-    yu: ["runan", "jiujiang"],
-    yan: ["taishan", "shanyang"],
-    yang: ["danyang", null, 0, 70], // below 단양
-    jiao: [null, null, -40, 40], // a little down and to the left
-  };
   const PROV_AT4 = {
     yong: [null, null, 0, -70], // above 우부풍
     jingbei: ["xincheng", "nanyang"],
@@ -308,7 +360,7 @@
     bing: ["xihe", "shangdang"],
     nanzhong: [["yuexi", "zangke", "yizhoujun"]], // 월수, 장가, 익주군
   };
-  const iconDir = () => (art4() ? "assets/map4/icons/" : "assets/");
+  const iconDir = () => (inkIcons() ? "assets/map4/icons/" : "assets/");
   // Walls this low are a ruin: 낙양 in 191, or a city battered down in a siege.
   S.ruined = (p) => !!p && p.wallMax > 0 && p.wall < Math.max(150, p.wallMax * 0.2);
   // The tier a city is drawn at: its size, raised by growth. Each 40,000
@@ -348,8 +400,31 @@
     layer.__list = list;
   }
 
+  // Province names at the centre of their cities; some where the user set
+  // them for each painting: between cities, or moved from the centre.
+  UI.provinceNames = function (state) {
+    const out = [];
+    for (const [pid, pname] of Object.entries(S.PROVINCES)) {
+      const cs = S.provinceCities(state, pid);
+      if (!cs.length) continue;
+      let x = cs.reduce((s, c) => s + c.x, 0) / cs.length, y = cs.reduce((s, c) => s + c.y, 0) / cs.length;
+      const at = geoArt() && PROV_AT4[pid];
+      if (at) {
+        const [a, b, dx, dy] = at;
+        const pts = (Array.isArray(a) ? a : [a, b]).map((id) => id && state.cities[id]).filter(Boolean);
+        if (pts.length) { x = pts.reduce((s, c) => s + c.x, 0) / pts.length; y = pts.reduce((s, c) => s + c.y, 0) / pts.length; }
+        x += dx || 0; y += dy || 0;
+      }
+      out.push({ id: pid, name: pname, x: Math.round(x), y: Math.round(y) });
+    }
+    return out;
+  };
+
   UI.SEASON_FADE_MS = 2000; // css .terrain-fade
   UI.renderMap = function () {
+    const on3d = UI.map3dOn();
+    document.body.classList.toggle("map3d", on3d);
+    if (on3d) { UI.map3d.renderMap(state); renderMini(); return; }
     const sel = UI.selected && S.place(state, UI.selected);
     const targets = new Set(sel && UI.mine(sel) ? S.attackTargets(state, sel.id).map((t) => t.id) : []);
     const M = S.MAP;
@@ -366,7 +441,8 @@
     if (map.dataset.base !== baseKey || !$("#cityLayer")) {
       const base = T
         ? `<rect class="sea" x="-2000" y="-2000" width="${T.w + 4000}" height="${T.h + 4000}"/>` +
-          `<image class="terrain-img" href="${img}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>`
+          `<image class="terrain-img" href="${img}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>` +
+          (T.hi ? `<image class="terrain-hi" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none" style="opacity:0"/>` : "")
         : `<rect class="sea" x="-2000" y="-2000" width="${S.MAP_SIZE.w + 4000}" height="${S.MAP_SIZE.h + 4000}"/>` +
           `<polygon class="land" points="${pts(M.land)}"/>` +
           M.islands.map((i) => `<polygon class="land" points="${pts(i)}"/>`).join("") +
@@ -400,66 +476,60 @@
       fade.addEventListener("transitionend", done);
       setTimeout(done, UI.SEASON_FADE_MS + 500); // in case the transition never ends (hidden tab)
     }
-    // Province names at the centre of their cities; some where the user set
-    // them for each painting: between cities, or moved from the centre.
-    let svg = "";
-    for (const [pid, pname] of Object.entries(S.PROVINCES)) {
-      const cs = S.provinceCities(state, pid);
-      if (!cs.length) continue;
-      let x = cs.reduce((s, c) => s + c.x, 0) / cs.length, y = cs.reduce((s, c) => s + c.y, 0) / cs.length;
-      const at = (art4() ? PROV_AT4 : PROV_AT2)[pid];
-      if (at) {
-        const [a, b, dx, dy] = at;
-        const pts = (Array.isArray(a) ? a : [a, b]).map((id) => id && state.cities[id]).filter(Boolean);
-        if (pts.length) { x = pts.reduce((s, c) => s + c.x, 0) / pts.length; y = pts.reduce((s, c) => s + c.y, 0) / pts.length; }
-        x += dx || 0; y += dy || 0;
-      }
-      svg += `<text class="prov" x="${Math.round(x)}" y="${Math.round(y)}">${pname}</text>`;
-    }
+    terrainDetail(); // the finer picture follows the season too
+    let svg = UI.provinceNames(state).map((p) => `<text class="prov" x="${p.x}" y="${p.y}">${p.name}</text>`).join("");
     UI.setHTML($("#provLayer"), svg);
     renderMini();
 
-    svg = "";
-    const drawn = new Set();
-    for (const a of Object.keys(state.cities).concat(Object.keys(state.forts || {}))) {
-      for (const b of S.links(state, a)) {
-        const k = S.roadKey(a, b);
-        if (drawn.has(k)) continue;
-        drawn.add(k);
-        if (S.isPortLink(a, b)) continue; // the waters between ports are not drawn (the user's choice)
-        const A = S.place(state, a), B = S.place(state, b);
-        const hl = sel && (a === sel.id || b === sel.id) ? " hl" : "";
-        const sea = S.isSea(a, b) ? " sea-road" : "";
-        svg += `<line class="road${hl}${sea}" x1="${A.x}" y1="${A.y}" x2="${B.x}" y2="${B.y}"/>`;
+    // The roads are not drawn (the user's choice): the place picked shows
+    // arrows to the places next to it on the roads.
+    svg = `<defs>` + ["", "-target", "-sea"].map((v) => `<marker id="nbHead${v}" class="nb-head${v}" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 L2.5,5 Z"/></marker>`).join("") + `</defs>`;
+    if (sel) {
+      for (const b of S.links(state, sel.id)) {
+        if (S.isPortLink(sel.id, b)) continue; // the waters between ports (the user's choice)
+        const d = neighbourArrow(sel.id, b);
+        if (!d) continue;
+        const v = targets.has(b) ? "-target" : S.isSea(sel.id, b) ? "-sea" : "";
+        svg += `<path class="nb-arrow${v}" d="${d}" marker-end="url(#nbHead${v})"/>`;
       }
+    }
+    // 거점: small points on the roads, named on hover; picking one shows its
+    // roads. One an army last marched through in a foreign country carries
+    // its flag; a camp on one is drawn with the strongholds (js/sites.js).
+    for (const id of S.siteIds ? S.siteIds() : []) {
+      if (state.forts && state.forts[id]) continue;
+      const n = S.siteNode(id), flag = S.siteFlag && S.siteFlag(state, id);
+      svg += `<g class="site-pt${id === UI.selected ? " sel" : ""}" data-city="${id}"><title>${n.name}${flag ? " · " + S.forceName(state, flag) : ""}</title>` +
+        `<circle class="site-hit" cx="${n.x}" cy="${n.y}" r="9"/><circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"/>` +
+        (flag ? pennant(flag, n.x, n.y, 13 * UI.iconK) : "") + `</g>`;
     }
     UI.setHTML($("#roadLayer"), svg);
 
-    if (art4()) {
+    if (geoArt()) {
       let defs = $("#flagDefs");
       if (!defs) { defs = document.createElementNS("http://www.w3.org/2000/svg", "defs"); defs.id = "flagDefs"; $("#map").prepend(defs); }
       const html = flagDefs();
       if (defs.__html !== html) { defs.innerHTML = html; defs.__html = html; }
     }
-    setGlyphs($("#fortLayer"), Object.values(state.forts || {}).map((f) => fortGlyph(f, targets)));
+    setGlyphs($("#fortLayer"), Object.values(state.forts || {}).map((f) => (f.kind === "camp" ? campGlyph(f, targets) : fortGlyph(f, targets))));
     // The terrain picture packs the north China plain tightly, so icons shrink there.
     const k = T ? 0.72 : 1;
     setGlyphs($("#cityLayer"), S.cityList(state).map((c) => {
       const r = (6 + c.size * 1.5) * k;
-      const icon = cityIcon(c), [iw, ih] = (art4() ? CITY_ICONS4 : CITY_ICONS)[icon];
+      const icon = cityIcon(c), [iw, ih] = (inkIcons() ? CITY_ICONS4 : CITY_ICONS)[icon];
       // The art already grows with the tier; bigger tiers are also drawn a little larger.
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * (art4() ? 0.78 : 1), h = w * ih / iw; // twice the first size (the user's choice)
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * (inkIcons() ? 0.78 : 1), h = w * ih / iw; // twice the first size (the user's choice)
       const cls = ["city", c.id === UI.selected ? "sel" : "", targets.has(c.id) ? "target" : "", UI.home(c) ? "mine" : "", c.id === S.playerCity(state) ? "seat" : ""].join(" ");
       // The castle (and its banner) is drawn to the map's scale; its name and
       // numbers keep their size on screen, as the strongholds do.
       const foot = { x: c.x, y: c.y + h * 0.4 * UI.cityK };
       return `<g class="${cls}" data-city="${c.id}"><g${scaleAt(c, UI.cityK)}>` +
         `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${2 * r + 4}"/>` +
-        // the owner: a flag in 4안 (below), a coloured ground under the castle otherwise
-        (art4() ? "" : `<ellipse class="node" cx="${c.x}" cy="${c.y + h * 0.16}" rx="${w * 0.62}" ry="${w * 0.33}" fill="${UI.forceColor(c.owner)}"/>`) +
+        // the owner: a flag in 4안 and 5안 (below), a coloured ground under the castle otherwise
+        (geoArt() ? "" : `<ellipse class="node" cx="${c.x}" cy="${c.y + h * 0.16}" rx="${w * 0.62}" ry="${w * 0.33}" fill="${UI.forceColor(c.owner)}"/>`) +
         // the banner behind the castle, its pole a little below the icon's topmost point
-        (art4() && c.owner ? flagAt(c.owner, c.x, c.y - h * 0.48, h * FLAG.size) : "") +
+        (geoArt() && c.owner ? flagAt(c.owner, c.x, c.y - h * 0.48, h * FLAG.size) : "") +
         `<image class="icon" href="${iconDir()}cities/${icon}.png" x="${c.x - w / 2}" y="${c.y - h * 0.6}" width="${w}" height="${h}"/></g>` +
         // no numbers on the map: a place's troops are seen by opening it
         `<g${scaleAt(foot)}><text class="name" x="${c.x}" y="${foot.y + 9 * k}">${S.isCapital(state, c.id) ? "★" : ""}${c.name}</text></g></g>`;
@@ -468,17 +538,63 @@
     if (!(drag && UI.dragged)) applyView();
   };
 
+  // A small flag on a 거점 or camp, its foot at (x, y): the force's banner
+  // in 4안, a pennant of its colour otherwise.
+  function pennant(fid, x, y, h) {
+    if (geoArt()) return flagAt(fid, x, y, h);
+    const w = h * 0.7;
+    return `<path class="pennant" d="M${r1(x)},${r1(y)} V${r1(y - h)} L${r1(x + w)},${r1(y - h * 0.75)} L${r1(x)},${r1(y - h * 0.5)}" fill="${UI.forceColor(fid)}"/>`;
+  }
+  // A camp (진, js/sites.js): a tent under its owner's flag.
+  function campGlyph(f, targets) {
+    const cls = ["fort camp", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
+    const s = 8, x = f.x, y = f.y;
+    const tent = `<path class="tent" d="M${x - s},${y + 5} L${x},${y - 7} L${x + s},${y + 5} Z"/><path class="tent-door" d="M${x - 2.5},${y + 5} L${x},${y - 1} L${x + 2.5},${y + 5} Z"/>`;
+    const foot = { x, y: y + 8 * UI.fortK };
+    return `<g class="${cls}" data-city="${f.id}"><g${scaleAt(f, UI.fortK)}><circle class="ring" cx="${x}" cy="${y}" r="12"/>${tent}${f.owner ? pennant(f.owner, x + 1, y - 6, 13) : ""}</g>` +
+      `<g${scaleAt(foot)}><text class="name" x="${x}" y="${foot.y + 9}">${f.name} 진</text></g></g>`;
+  }
+  // How far from a place's centre an arrow starts or ends: clear of its icon.
+  function clearance(id) {
+    if (state.cities[id]) return 20 * UI.cityK;
+    const f = state.forts && state.forts[id];
+    if (f) return (f.kind === "pass" && f.built ? (inkIcons() ? 18 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
+    return 6 * UI.iconK;
+  }
+  // The arrow from a place to one next to it: a plain bow on the straight
+  // line between them, as if thrown a little into the air, kept clear of
+  // both ends. It bows to the north side of the line (the side a 3D arc
+  // rises to), so arrows from one place fan out and do not cross.
+  // why: the user's choice (2026-12-05); arrows along the road lines tangled.
+  UI.ARROW_BOW = 0.22; // the control point's lift, of the length (a parabola's top is half that)
+  function neighbourArrow(a, b) {
+    const A = S.place(state, a), B = S.place(state, b);
+    if (!A || !B) return null;
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
+    if (len < 1) return null;
+    let c0 = clearance(a), c1 = clearance(b) + 3 * UI.iconK;
+    if (c0 + c1 > len * 0.7) { const f = (len * 0.7) / (c0 + c1); c0 *= f; c1 *= f; }
+    const ux = dx / len, uy = dy / len;
+    const x0 = A.x + ux * c0, y0 = A.y + uy * c0, x1 = B.x - ux * c1, y1 = B.y - uy * c1;
+    let nx = uy, ny = -ux; // a normal; the one pointing north (up the screen)
+    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    const L = Math.hypot(x1 - x0, y1 - y0) * UI.ARROW_BOW;
+    const cx = (x0 + x1) / 2 + nx * L, cy = (y0 + y1) / 2 + ny * L;
+    return `M${r1(x0)},${r1(y0)} Q${r1(cx)},${r1(cy)} ${r1(x1)},${r1(y1)}`;
+  }
+  const r1 = (v) => Math.round(v * 10) / 10;
+
   // A stronghold on the map: a gatehouse for a pass, a walled square for a
   // fort. Unbuilt sites are drawn faintly.
   const FORT_ICONS = { pass: [28, 26], fort: [30, 22], port: [30, 22], site: [26, 15], fort_ruin: [26, 24] }; // display sizes
   const FORT_ICONS4 = { pass: [24, 21], pass_ruin: [24, 20], fort: [24, 20], fort_ruin: [24, 22], port: [28, 20], site: [24, 17] };
   function fortGlyph(f, targets) {
     const cls = ["fort", f.built ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
-    const icon = !f.built ? "site" : S.ruined(f) ? (art4() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind;
-    const big = f.kind === "pass" && f.built ? (art4() ? 2 : 1.5) : 1; // passes drawn larger (the user's choice: 2x in 4안, 1.5x in 2안)
-    const [iw, ih] = (art4() ? FORT_ICONS4 : FORT_ICONS)[icon].map((v) => v * big);
-    const shape = (f.built && !art4() ? `<ellipse class="fnode" cx="${f.x}" cy="${f.y + ih * 0.16}" rx="${iw * 0.6}" ry="${iw * 0.3}" fill="${UI.forceColor(f.owner)}"/>` : "") +
-      (art4() && f.built && f.owner ? flagAt(f.owner, f.x, f.y - ih * 0.48, (ih / big) * FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2)) : "") +
+    const icon = !f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind;
+    const big = f.kind === "pass" && f.built ? (inkIcons() ? 2 : 1.5) : 1; // passes drawn larger (the user's choice: 2x with the ink icons, 1.5x with the classic ones)
+    const [iw, ih] = (inkIcons() ? FORT_ICONS4 : FORT_ICONS)[icon].map((v) => v * big);
+    const shape = (f.built && !geoArt() ? `<ellipse class="fnode" cx="${f.x}" cy="${f.y + ih * 0.16}" rx="${iw * 0.6}" ry="${iw * 0.3}" fill="${UI.forceColor(f.owner)}"/>` : "") +
+      (geoArt() && f.built && f.owner ? flagAt(f.owner, f.x, f.y - ih * 0.48, (ih / big) * FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2)) : "") +
       `<image class="ficon" href="${iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png" x="${f.x - iw / 2}" y="${f.y - ih * 0.6}" width="${iw}" height="${ih}"/>`;
     const label = f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`;
     const kf = f.kind === "port" ? UI.portK : f.kind === "pass" ? UI.passK : UI.fortK, foot = { x: f.x, y: f.y + ih * 0.42 * kf };
@@ -486,6 +602,30 @@
       `<g${scaleAt(foot)}><text class="name" x="${f.x}" y="${foot.y + 9}">${label}</text></g>` +
       `</g>`;
   }
+
+  // What the 3D map (js/ui/map3d.js) draws the same way as this one.
+  UI.mapLook = {
+    geoArt, inkIcons, iconDir, cityIcon, FLAG, CITY_ICONS, CITY_ICONS4, palace,
+    fortIcon: (f) => (!f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind),
+    fortIcons: () => (inkIcons() ? FORT_ICONS4 : FORT_ICONS),
+    fortLabel: (f) => (f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`),
+    seasonPic: () => { const T = S.MAP && S.MAP.terrain; return T && T.seasons && S.seasonOf && state ? T.seasons[S.seasonOf(state.month)] : T && T.image; },
+    seasonHi: () => { const T = S.MAP && S.MAP.terrain; return T && T.hi && state ? T.hi[S.seasonOf ? S.seasonOf(state.month) : 1] : null; },
+    // What the loading window fetches before the title (js/ui/menu.js): the
+    // painting of every season (the close 4096 ones come when first wanted)
+    // and every building and flag picture of the chosen look.
+    seasonPics: () => { const T = (S.MAP || S.MAPS.main).terrain; return T ? T.seasons || [T.image] : []; },
+    icons: () => {
+      const d = iconDir(), ink = inkIcons();
+      return [
+        ...Object.keys(ink ? CITY_ICONS4 : CITY_ICONS).map((k) => `${d}cities/${k}.png`), `${d}cities/port.png`,
+        ...Object.keys(ink ? FORT_ICONS4 : FORT_ICONS).filter((k) => k !== "port").map((k) => `${d}forts/${k}.png`),
+        "assets/map4/icons/ui/flag_cloth.png", "assets/map4/icons/ui/flag_pole.png",
+      ];
+    },
+  };
+  // The loading window's pictures, kept so the flat map's season change does not flash.
+  UI.keepSeasonPics = (imgs) => { UI.__seasonPics = imgs; };
 
   UI.battleTitle = function (b) {
     const where = S.placeName(state, b.place);
@@ -501,6 +641,7 @@
     horse: "M12 0l-19 -9l5 9l-5 9z",
   };
   UI.renderMarches = function (frac) {
+    if (UI.map3dOn()) { UI.map3d.renderMarches(state, frac); return; }
     const layer = $("#marchLayer");
     if (!layer || !state) return;
     const me = state.playerForce;

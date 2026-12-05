@@ -23,6 +23,7 @@ module.exports = function (ctx) {
     return o;
   };
   const L = up(Float32Array.from(land)), Hh = up(h), D = up(dry);
+  if (ctx.real) Hh.set(realHeights(ctx.real, ctx.geoLL, N));
   // Smooth the coast drawn up from the coarser grid, so it does not stair-step.
   {
     const r = Math.max(1, Math.round(1.5 * k)), tmp = new Float32Array(N * N);
@@ -179,3 +180,43 @@ module.exports = function (ctx) {
   execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${N}x${N}`, "-i", "-", out], { input: img, maxBuffer: 1 << 28 });
   console.log("wrote", out, season, "ink");
 };
+
+// --real: how mountainous each point is (0..1, as the drawn field) from the
+// real heights. What makes a mountain on the map is how far the ground stands
+// over the low ground within 30 km (태항산 over the plain), not its height
+// above the sea: a high flat land (관중, the 황토 plateau) stays low, the
+// Tibetan plateau gets a little for its height. Worked out at up to 2048
+// (the heights are about 1.8 km apart) and drawn up to N.
+function realHeights(height, geoLL, N) {
+  const R = Math.min(N, 2048), s = 2048 / R;
+  const e = new Float32Array(R * R);
+  for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) {
+    const [la, lo] = geoLL((x + 0.5) * s, (y + 0.5) * s);
+    e[y * R + x] = Math.max(0, height(la, lo));
+  }
+  // the lowest ground within r (a square, rows then columns)
+  const r = Math.round(30 / (1.521 * s)), tmp = new Float32Array(R * R), low = new Float32Array(R * R);
+  for (let y = 0; y < R; y++) for (let x = 0; x < R; x++) {
+    let m = Infinity;
+    for (let d = Math.max(0, x - r); d <= Math.min(R - 1, x + r); d++) m = Math.min(m, e[y * R + d]);
+    tmp[y * R + x] = m;
+  }
+  for (let x = 0; x < R; x++) for (let y = 0; y < R; y++) {
+    let m = Infinity;
+    for (let d = Math.max(0, y - r); d <= Math.min(R - 1, y + r); d++) m = Math.min(m, tmp[d * R + x]);
+    low[y * R + x] = m;
+  }
+  const RISE = +(process.env.INK_RISE || 1200); // metres over the low ground for a full mountain
+  const f = new Float32Array(R * R);
+  for (let i = 0; i < R * R; i++) {
+    const rise = Math.min(1, (e[i] - low[i]) / RISE), alt = Math.min(1, Math.max(0, (e[i] - 1500) / 4000));
+    f[i] = Math.min(1, Math.pow(rise, 0.85) * 0.85 + alt * 0.15);
+  }
+  if (R === N) return f;
+  const o = new Float32Array(N * N), k = N / R;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const fx = Math.min(R - 1.001, Math.max(0, (x + 0.5) / k - 0.5)), fy = Math.min(R - 1.001, Math.max(0, (y + 0.5) / k - 0.5)), x0 = fx | 0, y0 = fy | 0, tx = fx - x0, ty = fy - y0;
+    o[y * N + x] = (f[y0 * R + x0] * (1 - tx) + f[y0 * R + x0 + 1] * tx) * (1 - ty) + (f[(y0 + 1) * R + x0] * (1 - tx) + f[(y0 + 1) * R + x0 + 1] * tx) * ty;
+  }
+  return o;
+}

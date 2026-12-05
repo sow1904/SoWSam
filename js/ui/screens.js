@@ -644,7 +644,13 @@
       `<button data-action="saveMenu"><b>저장</b><span>슬롯을 골라 지금 상태를 기록합니다. 매달 1일에는 자동 저장 칸에 저절로 저장됩니다.</span></button>` +
       `<button data-action="loadMenu" data-from="game"><b>불러오기</b><span>저장해 둔 게임을 골라 불러옵니다.</span></button>` +
       `<button data-action="clockSettings"><b>시간 설정</b><span>배속과 자동 일시정지를 정합니다.</span></button>` +
-      `<button data-action="mapArt"><b>그래픽: ${S.MAP_ART === 2 ? "고전 게임" : "수묵 채색"}</b><span>누르면 ${S.MAP_ART === 2 ? "수묵 채색(기본)" : "고전 게임 스타일(픽셀 그림)"}으로 바꿉니다. 지도와 성 그림만 바뀌고 게임 내용은 그대로입니다.</span></button>` +
+      `<button data-action="mapArt"><b>그래픽: ${S.MAP_ART === 5 ? "고전 게임" : "수묵 채색"}</b><span>누르면 ${S.MAP_ART === 5 ? "수묵 채색(기본)" : "고전 게임 스타일"}으로 바꿉니다. 지도와 성 그림만 바뀌고 게임 내용은 그대로입니다.</span></button>` +
+      `<button data-action="map3d"><b>지도: ${UI.map3dWanted() ? "입체" : "평면"}</b><span>${UI.map3dWanted()
+        ? (UI.map3d && UI.map3d.ready ? "땅의 높낮이를 살린 입체 지도입니다(기본). 누르면 평면 지도로 바꿉니다." : `입체 지도를 고르셨지만 ${UI.map3d && UI.map3d.error ? "이 컴퓨터에서 열 수 없어(" + UI.map3d.error + ")" : "아직 불러오는 중이라"} 평면 지도를 보여 드립니다. 누르면 평면 지도로 정해 둡니다.`)
+        : "위에서 내려다본 평면 지도입니다. 누르면 입체 지도(기본)로 바꿉니다."}</span></button>` +
+      (UI.map3dOn() ? `<button data-action="map3dLow"><b>입체 지도 품질: ${UI.map3d.low() ? "낮음" : "보통"}</b><span>${UI.map3d.low()
+        ? "땅의 높낮이를 절반 간격으로 그려 가볍게 봅니다. 누르면 보통(기본)으로 바꿉니다."
+        : "누르면 땅의 높낮이를 절반 간격으로 그려 가볍게 합니다. 지도가 끊기거나 느린 컴퓨터에서 고르세요."}</span></button>` : "") +
       (state.playerForce && S.playerRules(state) ? `<button data-action="auto"><b>세력 위임</b><span>${state.auto
         ? "지금 세력 전체를 맡겨 두었습니다. 누르면 다시 직접 다스립니다."
         : "세력 전체를 컴퓨터에 맡깁니다. 도시와 군대, 외교와 황실, 포로 처우까지 알아서 하고, 시간이 저절로 멈추지 않습니다. 언제든 되돌릴 수 있습니다."}</span></button>` : "") +
