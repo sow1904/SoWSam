@@ -1,16 +1,17 @@
-# Cuts the building icons of the author's second sheets for the geographic
-# maps out of resources/ (kept out of the repository) into
-#   4안 (수묵 채색): resources/map4/map4_assets2.png -> assets/map4/icons/
+# Cuts the building icons of the author's sheets for the geographic maps out
+# of resources/ (kept out of the repository) into
 #   5안 (고전 게임): resources/map5/map5_assets_*.png -> assets/map5/icons/
+#   6안 (채색, in 4안's place since 2026-12-06): resources/map6/map6_assets_*.png -> assets/map6/icons/
 # Both sheets hold the castles of tiers 1-5, the palace, the fort, the pass,
 # the port and the ruined site, each with its ruin, the white flag, and new:
 # the village (마을, drawn on every 거점) and the camp (진). 5안's sheet is in
-# three parts, named by what each holds; it draws two villages and two camps,
-# of which the first of each is used (the user's choice, 2026-12-05).
-# The green ground is keyed out, each icon trimmed and scaled down (4안 by 2,
-# 5안, drawn finer, by 3). The sheets were made with Gemini; its corner mark
-# on the 5안 parts is painted over first.
-# usage: python tools/cut_assets45.py [4] [5]
+# three parts, named by what each holds, in the same places on both. 5안's
+# draws two villages and two camps, of which the first of each is used (the
+# user's choice, 2026-12-05); 6안's one of each.
+# The green ground is keyed out, each icon trimmed and scaled down by 3. The
+# sheets were made with Gemini; its corner mark on the 5안 parts is painted
+# over first.
+# usage: python tools/cut_assets45.py [5] [6]
 import os
 import sys
 
@@ -30,20 +31,7 @@ def read(path):
         return pngio.read_png(path)
 
 
-# 4안: a 5 x 4 grid on 2048 x 2048, each name written under its icon.
-C4 = [(0, 409), (409, 819), (819, 1228), (1228, 1638), (1638, 2048)]
-R4 = [(0, 358), (426, 770), (838, 1215), (1290, 1660)]  # clear of the names above
-G4 = [
-    ["forts/fort", "forts/fort_ruin", "forts/pass", "forts/pass_ruin", "cities/c1"],
-    ["cities/c1_ruin", "cities/c2", "cities/c2_ruin", "cities/c3", "cities/c3_ruin"],
-    ["cities/c4", "cities/c4_ruin", "cities/c5", "cities/c5_ruin", "cities/palace"],
-    ["cities/palace_ruin", "cities/port", "forts/site", "sites/village", "sites/camp"],
-]
-BOX4 = {name: (C4[c], R4[r]) for r, row in enumerate(G4) for c, name in enumerate(row)}
-BOX4["cities/port"] = (C4[1], (1290, 1686))
-BOX4["ui/flag_white"] = (C4[4], (1712, 1971))
-
-# 5안: three sheets of 2 x 4 on 1792 x 2400, the ruin to the right.
+# 5안 and 6안: three sheets of 2 x 4 on 1792 x 2400, the ruin to the right.
 C5 = [(0, 896), (896, 1792)]
 R5 = [(0, 636), (636, 1200), (1200, 1796), (1796, 2400)]
 G5 = {
@@ -54,12 +42,15 @@ G5 = {
     "항구_성터_마을_깃발": [["cities/port", "forts/site"], ["sites/village", "sites/camp"],
                     [None, None], ["ui/flag_white", None]],  # the second village and camp are not used
 }
-MARK5 = (1628, 2236, 1736, 2342)  # x0, y0, x1, y1: the generator's mark
+# 6안's rows fall a little differently; its third sheet has three rows.
+R6 = [(0, 620), (620, 1190), (1190, 1772), (1772, 2400)]
+G6_LAST = ([(0, 800), (800, 1600), (1600, 2400)], [["cities/port", "forts/site"], ["sites/village", "sites/camp"], ["ui/flag_white", None]])
+MARK5 = (1628, 2236, 1736, 2342)  # x0, y0, x1, y1: the generator's mark (5안 only)
 
 SETS = {
     # sheet ground: about this much greener than red and blue; fully solid at SOLID
-    "4": {"ground": 225, "solid": 120, "scale": 2},
     "5": {"ground": 125, "solid": 55, "scale": 3},
+    "6": {"ground": 200, "solid": 90, "scale": 3, "despill": True},  # its ink lines meet the ground with a green edge
 }
 
 
@@ -101,7 +92,7 @@ def cut(sheet, boxes, cfg, outdir):
     for name, ((l, r), (t, b)) in boxes.items():
         if not name:
             continue
-        px = key(sheet[t:b, l:r], green, cfg["ground"], cfg["solid"], name in SMOKY)
+        px = key(sheet[t:b, l:r], green, cfg["ground"], cfg["solid"], name in SMOKY or (cfg.get("despill") and name != "forts/site"))
         keep = px[..., 3] > 60
         ys = np.where(keep.sum(axis=1) > 3)[0]
         xs = np.where(keep.sum(axis=0) > 3)[0]
@@ -115,17 +106,20 @@ def cut(sheet, boxes, cfg, outdir):
 
 
 def main(which):
-    if "4" in which:
-        sheet = read(os.path.join(ROOT, "resources", "map4", "map4_assets2.png"))
-        cut(sheet, BOX4, SETS["4"], os.path.join(ROOT, "assets", "map4", "icons"))
-    if "5" in which:
+    for n in ("5", "6"):
+        if n not in which:
+            continue
         for part, grid in G5.items():
-            sheet = read(os.path.join(ROOT, "resources", "map5", "map5_assets_" + part + ".png"))
-            x0, y0, x1, y1 = MARK5
-            near = sheet[y0 - 20:y0, x0:x1, :3].reshape(-1, 3)
-            sheet[y0:y1, x0:x1, :3] = np.median(near, axis=0).astype(np.uint8)
-            boxes = {name: (C5[c], R5[r]) for r, row in enumerate(grid) for c, name in enumerate(row) if name}
-            cut(sheet, boxes, SETS["5"], os.path.join(ROOT, "assets", "map5", "icons"))
+            sheet = read(os.path.join(ROOT, "resources", "map" + n, "map" + n + "_assets_" + part + ".png"))
+            if n == "5":
+                x0, y0, x1, y1 = MARK5
+                near = sheet[y0 - 20:y0, x0:x1, :3].reshape(-1, 3)
+                sheet[y0:y1, x0:x1, :3] = np.median(near, axis=0).astype(np.uint8)
+            rows = R5 if n == "5" else R6
+            if n == "6" and part.startswith("항구"):
+                rows, grid = G6_LAST
+            boxes = {name: (C5[c], rows[r]) for r, row in enumerate(grid) for c, name in enumerate(row) if name}
+            cut(sheet, boxes, SETS[n], os.path.join(ROOT, "assets", "map" + n, "icons"))
 
 
-main(sys.argv[1:] or ["4", "5"])
+main(sys.argv[1:] or ["5", "6"])

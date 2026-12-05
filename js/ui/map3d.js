@@ -644,7 +644,7 @@ function setup() {
 
   // ---------- drawing the game ----------
   const L = () => UI.mapLook;
-  const FLAG_CLOTH = "assets/map4/icons/ui/flag_cloth.png", FLAG_POLE = "assets/map4/icons/ui/flag_pole.png";
+  const FLAG_CLOTH = "assets/ui/flag_cloth.png", FLAG_POLE = "assets/ui/flag_pole.png";
   // The owner's flag on a building: the white cloth dyed the force's colour
   // (as the flat map's filter), its pole foot `up` world units over the
   // place's point, fh tall. Both sprites stand with the building, the flag a
@@ -733,7 +733,7 @@ function setup() {
       const cls = ["fort", f.kind === "camp" ? "camp" : "", f.built || f.kind === "camp" ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
       label("p:" + f.id, f.kind === "camp" ? `${f.name} 진` : look.fortLabel(f), cls, p, h * 0.4 + 1, f.id);
     }
-    // 거점: a village a fifth of a castle's size (4안, 5안; else a small
+    // 거점: a village a fifth of a castle's size (5안, 6안; else a small
     // dot), named on hover; a flag where an army last passed
     for (const id of S.siteIds ? S.siteIds() : []) {
       if (state.forts && state.forts[id]) continue;

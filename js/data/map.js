@@ -197,7 +197,7 @@
     const f = 1 + (sp.k - 1) * (1 - d / sp.r);
     return [Math.round(sp.x + (x - sp.x) * f), Math.round(sp.y + (y - sp.y) * f)];
   };
-  // Where a city or stronghold is drawn. On 4안 and 5안 (the same land):
+  // Where a city or stronghold is drawn. On 5안 and 6안 (the same land):
   // on its cell of the terrain grid, where its roads start (js/gridgame.js;
   // moved with tools/grid-editor.html), or at its true latitude and
   // longitude when the grid has no cell for it. On the first painting: set
@@ -207,10 +207,10 @@
     return (id && ((M && M.grid && M.grid.at && M.grid.at[id]) || (S.GRID_ROADS && S.GRID_ROADS.at && S.GRID_ROADS.at[id]))) || null;
   };
   S.placeXY = (id, lat, lon) => {
-    if (S.MAP_ART === 4 || S.MAP_ART === 5) { const at = S.gridAt(id); return at ? S.geoXY(at[0], at[1]) : S.geoXY(lat, lon); }
+    if (S.MAP_ART === 5 || S.MAP_ART === 6) { const at = S.gridAt(id); return at ? S.geoXY(at[0], at[1]) : S.geoXY(lat, lon); }
     return (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
   };
-  // The fourth painting (map4) was drawn over the plain latitude-longitude
+  // The geographic paintings (4안 at first, now 5안 and 6안) are drawn over the plain latitude-longitude
   // sketch of tools/mapgen.js --geo: places are where they truly are.
   const GEO = { lon0: 96, lon1: 129, lat0: 16, lat1: 43.5 };
   S.geoXY = function (lat, lon) {
@@ -218,11 +218,7 @@
     const top = (2048 - (GEO.lat1 - GEO.lat0) * sy) / 2;
     return [Math.round((lon - GEO.lon0) * sx), Math.round(top + (GEO.lat1 - lat) * sy)];
   };
-  const ART4 = {
-    seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}.jpg`),
-    hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}_4096.jpg`), // for a close zoom, as 5안
-    mini: "assets/map4/mini.jpg",
-  };
+
   // The fifth painting (map5), in the look of a classic strategy game, was
   // drawn over the same sketch (tools/mapgen.js --geo --real), so the land
   // lies where it does in 4안 and the places are 4안's (the grid's cells). Each season comes in
@@ -234,19 +230,28 @@
     hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map5/terrain_${s}_4096.jpg`),
     mini: "assets/map5/mini.jpg",
   };
+  // The sixth painting (map6): 5안's land drawn again by the author in a
+  // painted look, so the places stand where 5안's do. It took the place of
+  // the fourth (4안, ink and colour; in the repository's history) as the
+  // default (the user's choice, 2026-12-06).
+  const ART6 = {
+    seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map6/terrain_${s}.jpg`),
+    hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map6/terrain_${s}_4096.jpg`),
+    mini: "assets/map6/mini.jpg",
+  };
   // The paintings, for the tools: n -> { image, seasons, hi }.
-  S.artInfo = (n) => (n === 4 ? ART4 : n === 5 ? ART5 : null);
+  S.artInfo = (n) => (n === 5 ? ART5 : n === 6 || n === 4 ? ART6 : null);
 
   S.MAP_ART = 1; // the painting shown (S.setMapArt)
 
-  // Show the map in painting n (1, 4 or 5): the pictures and every place.
+  // Show the map in painting n (1, 5 or 6; 4 turns to 6): the pictures and every place.
   // hi: the same seasons at twice the size, for a close zoom (or null).
   S.setMapArt = function (n, state) {
     const t = (S.MAP || (S.MAPS && S.MAPS.main) || {}).terrain;
     if (!t) return;
     if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini, hi: null };
-    S.MAP_ART = n === 4 || n === 5 ? n : 1;
-    Object.assign(t, S.MAP_ART === 4 ? { image: ART4.seasons[1], seasons: ART4.seasons, mini: ART4.mini, hi: ART4.hi }
+    S.MAP_ART = n === 5 ? 5 : n === 4 || n === 6 ? 6 : 1; // 4안 is gone: 6안 in its place
+    Object.assign(t, S.MAP_ART === 6 ? { image: ART6.seasons[1], seasons: ART6.seasons, mini: ART6.mini, hi: ART6.hi }
       : S.MAP_ART === 5 ? { image: ART5.seasons[1], seasons: ART5.seasons, mini: ART5.mini, hi: ART5.hi } : t.art1);
     if (!state) return;
     for (const c of Object.values(state.cities)) { const m = S.MAP.cities[c.id]; [c.x, c.y] = S.placeXY(c.id, m[3], m[4]); }

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D 지형 시험</title>
-<!-- A test of the map in 3D: the fourth painting (assets/map4) laid over the
+<!-- A test of the map in 3D: the sixth painting (assets/map6; first the fourth, assets/map4) laid over the
      real heights (NOAA ETOPO 2022, tools/terrain3d-data.js -> assets/terrain/heights.bin).
      Nothing here is part of the game yet. Open through the preview server:
      /tools/terrain3d.html -->
@@ -154,7 +154,7 @@ const loader = new THREE.TextureLoader();
 const skins = {};
 function skin(name) {
   if (name === "relief") return Promise.resolve(relief);
-  if (!skins[name]) skins[name] = new Promise((ok, fail) => loader.load(`../assets/map4/terrain_${name}.jpg`, (t) => {
+  if (!skins[name]) skins[name] = new Promise((ok, fail) => loader.load(`../assets/map6/terrain_${name}.jpg`, (t) => {
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     ok(t);

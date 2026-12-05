@@ -709,7 +709,7 @@
       const r = S.trade(state, UI.selected, p.good, num("trAmount"), p.sell);
       if (UI.result(r)) commands.trade();
     },
-    mapArt: () => { UI.setMapArt(S.MAP_ART === 5 ? 4 : 5); UI.showSystem(); }, // 수묵 채색 ↔ 고전 게임
+    mapArt: () => { UI.setMapArt(S.MAP_ART === 5 ? 6 : 5); UI.showSystem(); }, // 채색 지도(6안) ↔ 고전 게임(5안)
     map3d: () => { UI.setMap3d(!UI.map3dWanted()); UI.showSystem(); }, // 입체 ↔ 평면 지도
     map3dLow: () => { UI.map3d.setLow(!UI.map3d.low()); UI.showSystem(); }, // 입체 지도 품질
     orderShips: () => UI.result(S.orderShips(state, UI.selected, $("#shipKind").value, num("shipN"))),
