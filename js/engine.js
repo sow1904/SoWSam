@@ -1245,6 +1245,7 @@
     if (S.runWill) S.runWill(state); // 원정 의지 against each foe in reach (js/will.js)
     if (S.runPeace) S.runPeace(state); // wars that both sides would end (js/war.js)
     if (S.runRebellion) S.runRebellion(state);
+    if (S.runVacant) S.runVacant(state); // vacant cities give themselves to their one neighbour (js/war.js)
     if (S.runStrife) S.runStrife(state);
     if (S.runHanPlot) S.runHanPlot(state);
     if (S.runStanding) S.runStanding(state); // merit, contentment, asking for seats (js/standing.js)
