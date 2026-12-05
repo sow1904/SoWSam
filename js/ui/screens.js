@@ -644,7 +644,7 @@
       `<button data-action="saveMenu"><b>저장</b><span>슬롯을 골라 지금 상태를 기록합니다. 매달 1일에는 자동 저장 칸에 저절로 저장됩니다.</span></button>` +
       `<button data-action="loadMenu" data-from="game"><b>불러오기</b><span>저장해 둔 게임을 골라 불러옵니다.</span></button>` +
       `<button data-action="clockSettings"><b>시간 설정</b><span>배속과 자동 일시정지를 정합니다.</span></button>` +
-      `<button data-action="mapArt"><b>그래픽: ${S.MAP_ART === 5 ? "고전 게임" : "수묵 채색"}</b><span>누르면 ${S.MAP_ART === 5 ? "수묵 채색(기본)" : "고전 게임 스타일"}으로 바꿉니다. 지도와 성 그림만 바뀌고 게임 내용은 그대로입니다.</span></button>` +
+      `<button data-action="mapArt"><b>그래픽: ${S.MAP_ART === 5 ? "고전 게임" : "채색 지도"}</b><span>누르면 ${S.MAP_ART === 5 ? "채색 지도(기본)" : "고전 게임 스타일"}으로 바꿉니다. 지도와 성 그림만 바뀌고 게임 내용은 그대로입니다.</span></button>` +
       `<button data-action="map3d"><b>지도: ${UI.map3dWanted() ? "입체" : "평면"}</b><span>${UI.map3dWanted()
         ? (UI.map3d && UI.map3d.ready ? "땅의 높낮이를 살린 입체 지도입니다(기본). 누르면 평면 지도로 바꿉니다." : `입체 지도를 고르셨지만 ${UI.map3d && UI.map3d.error ? "이 컴퓨터에서 열 수 없어(" + UI.map3d.error + ")" : "아직 불러오는 중이라"} 평면 지도를 보여 드립니다. 누르면 평면 지도로 정해 둡니다.`)
         : "위에서 내려다본 평면 지도입니다. 누르면 입체 지도(기본)로 바꿉니다."}</span></button>` +

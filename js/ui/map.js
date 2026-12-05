@@ -106,7 +106,7 @@
   }
 
   // ---------- the finer picture for a close zoom ----------
-  // A painting with a 4096 copy (T.hi: 4안 and 5안) shows it over the 2048 once the
+  // A painting with a 4096 copy (T.hi: 5안 and 6안) shows it over the 2048 once the
   // map is zoomed in this close (screen pixels per map pixel), and lets it go
   // a little below, so it does not flicker at the edge. The 4096 is fetched
   // only when first wanted and shown, fading in, once it has come.
@@ -136,8 +136,9 @@
 
   // ---------- which painting of the map (S.MAP_ART, js/data/map.js) ----------
   const ART_KEY = "sowsam.mapArt";
-  // 4안 (ink and colour) by default; 5안 (the classic-game look) is a choice in 시스템.
-  try { S.setMapArt(+localStorage.getItem(ART_KEY) === 5 ? 5 : 4); } catch (e) { S.setMapArt(4); }
+  // 6안 (painted; in 4안's place since 2026-12-06, a choice of 4안 kept
+  // turns to it) by default; 5안 (the classic-game look) is a choice in 시스템.
+  try { S.setMapArt(+localStorage.getItem(ART_KEY) === 5 ? 5 : 6); } catch (e) { S.setMapArt(6); }
   UI.setMapArt = function (n) {
     S.setMapArt(n, state);
     try { localStorage.setItem(ART_KEY, String(S.MAP_ART)); } catch (e) { /* not kept */ }
@@ -305,24 +306,24 @@
     c1: [150, 116], c2: [188, 155], c3: [186, 156], c4: [186, 169], c5: [187, 190], palace: [190, 188],
     c1_ruin: [163, 113], c2_ruin: [188, 160], c3_ruin: [185, 154], c4_ruin: [184, 137], c5_ruin: [184, 162], palace_ruin: [188, 165],
   };
-  // 4안 and 5안 each have their own icons, from the author's second sheets
-  // (tools/cut_assets45.py, 2026-12-05): ink and colour in assets/map4/icons,
-  // the classic game look in assets/map5/icons. Drawn a little smaller than
+  // 5안 and 6안 each have their own icons, from the author's sheets
+  // (tools/cut_assets45.py): the classic game look in assets/map5/icons,
+  // 6안's painted look in assets/map6/icons (6안 took 4안's place, 2026-12-06). Drawn a little smaller than
   // the first ones: these maps are true to the land, the plain is crowded.
   // Sizes: [width, height] as a castle about 215 wide, kept to each
   // picture's own proportions.
   const CITY_GEO = {
-    4: {
-      c1: [208, 163], c2: [211, 166], c3: [216, 184], c4: [217, 192], c5: [216, 199], palace: [222, 195],
-      c1_ruin: [206, 166], c2_ruin: [206, 166], c3_ruin: [205, 163], c4_ruin: [220, 191], c5_ruin: [223, 174], palace_ruin: [215, 188],
-    },
     5: {
       c1: [216, 144], c2: [216, 145], c3: [213, 156], c4: [213, 138], c5: [216, 144], palace: [216, 145],
       c1_ruin: [216, 143], c2_ruin: [213, 142], c3_ruin: [212, 148], c4_ruin: [213, 138], c5_ruin: [216, 144], palace_ruin: [213, 142],
     },
+    6: {
+      c1: [214, 141], c2: [221, 150], c3: [213, 146], c4: [213, 134], c5: [213, 141], palace: [216, 148],
+      c1_ruin: [214, 141], c2_ruin: [219, 147], c3_ruin: [212, 132], c4_ruin: [212, 127], c5_ruin: [213, 128], palace_ruin: [217, 138],
+    },
   };
-  // 4안 and 5안 lie on the same land: places, flags and province names are 4안's.
-  const geoArt = () => S.MAP_ART === 4 || S.MAP_ART === 5;
+  // 5안 and 6안 lie on the same land (true latitude and longitude, as 4안 did).
+  const geoArt = () => S.MAP_ART === 5 || S.MAP_ART === 6;
   const inkIcons = geoArt; // the icons of the geographic maps (not the first painting's)
   // Their castles at 3/4 of the earlier 0.78 (the user's choice, 2026-12-05,
   // with the second sheets), passes at 1/2 of the earlier 2x, and these
@@ -333,7 +334,7 @@
   const cityIcons = () => (inkIcons() ? CITY_GEO[S.MAP_ART] : CITY_ICONS);
   // A glyph drawn about its place at the icons' scale (UI.iconK).
   const scaleAt = (p, k = UI.iconK) => (k === 1 ? "" : ` transform="translate(${p.x} ${p.y}) scale(${k}) translate(${-p.x} ${-p.y})"`);
-  // 세력 깃발 (4안): a flag on a corner of the building, its cloth dyed the
+  // 세력 깃발 (5안, 6안): a flag on a corner of the building, its cloth dyed the
   // owner's colour (a filter per force over the white cloth; the pole and the
   // ink outline stay as drawn). The pole stands at 6/140 of the picture.
   // why: the user's design, the white flag of their icon sheet as the banner.
@@ -354,8 +355,8 @@
     const fw = fh * FLAG.w / FLAG.h, left = x - fw * FLAG.pole, top = y - fh;
     // leaning to the right about the foot of its pole
     return `<g transform="rotate(${FLAG.lean} ${x} ${y})">` +
-      `<image class="flag" href="assets/map4/icons/ui/flag_cloth.png" x="${left}" y="${top}" width="${fw}" height="${fh}" filter="url(#${tintId(fid)})"/>` +
-      `<image class="flag" href="assets/map4/icons/ui/flag_pole.png" x="${left}" y="${top}" width="${fw}" height="${fh}"/></g>`;
+      `<image class="flag" href="assets/ui/flag_cloth.png" x="${left}" y="${top}" width="${fw}" height="${fh}" filter="url(#${tintId(fid)})"/>` +
+      `<image class="flag" href="assets/ui/flag_pole.png" x="${left}" y="${top}" width="${fw}" height="${fh}"/></g>`;
   };
   // Where each painting puts some province names (the user's choice): [city
   // a, city b (the midpoint; or a alone; or a list of cities, their centre),
@@ -542,7 +543,7 @@
       const foot = { x: c.x, y: c.y + h * 0.4 * UI.cityK };
       return `<g class="${cls}" data-city="${c.id}"><g${scaleAt(c, UI.cityK)}>` +
         `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${2 * r + 4}"/>` +
-        // the owner: a flag in 4안 and 5안 (below), a coloured ground under the castle otherwise
+        // the owner: a flag in 5안 and 6안 (below), a coloured ground under the castle otherwise
         (geoArt() ? "" : `<ellipse class="node" cx="${c.x}" cy="${c.y + h * 0.16}" rx="${w * 0.62}" ry="${w * 0.33}" fill="${UI.forceColor(c.owner)}"/>`) +
         // the banner behind the castle, its pole a little below the icon's topmost point
         (geoArt() && c.owner ? flagAt(c.owner, c.x, c.y - h * 0.48, h * FLAG.size) : "") +
@@ -555,14 +556,14 @@
   };
 
   // A small flag on a 거점 or camp, its foot at (x, y): the force's banner
-  // in 4안, a pennant of its colour otherwise.
+  // in 5안 and 6안, a pennant of its colour otherwise.
   function pennant(fid, x, y, h) {
     if (geoArt()) return flagAt(fid, x, y, h);
     const w = h * 0.7;
     return `<path class="pennant" d="M${r1(x)},${r1(y)} V${r1(y - h)} L${r1(x + w)},${r1(y - h * 0.75)} L${r1(x)},${r1(y - h * 0.5)}" fill="${UI.forceColor(fid)}"/>`;
   }
-  // A camp (진, js/sites.js): the camp picture in the village's place (4안
-  // and 5안), else a tent; under its owner's flag.
+  // A camp (진, js/sites.js): the camp picture in the village's place (5안
+  // and 6안), else a tent; under its owner's flag.
   function campGlyph(f, targets) {
     const cls = ["fort camp", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
     const s = 8, x = f.x, y = f.y;
@@ -610,16 +611,16 @@
   // fort. Unbuilt sites are drawn faintly.
   const FORT_ICONS = { pass: [28, 26], fort: [30, 22], port: [30, 22], site: [26, 15], fort_ruin: [26, 24] }; // display sizes
   const FORT_GEO = {
-    4: { pass: [20.3, 19], pass_ruin: [20.3, 18.2], fort: [24, 19.9], fort_ruin: [23.8, 19.7], port: [28, 27.2], site: [24.9, 19.6] },
     5: { pass: [20.9, 15.8], pass_ruin: [23.7, 14.7], fort: [24, 17.5], fort_ruin: [23.7, 16.6], port: [28, 16.4], site: [24.5, 16.7] },
+    6: { pass: [20.3, 17.3], pass_ruin: [20.1, 16.5], fort: [24, 16.7], fort_ruin: [23.6, 15.8], port: [28, 22.1], site: [23, 16.9] }, // passes as 4안's were
   };
   const fortIcons = () => (inkIcons() ? FORT_GEO[S.MAP_ART] : FORT_ICONS);
-  // 마을 and 진 (4안 and 5안): every 거점 shows a village about a fifth of a
+  // 마을 and 진 (5안 and 6안): every 거점 shows a village about a fifth of a
   // castle's width; a camp pitched there shows the camp picture at the same
   // size, in its place. why: the user's design (2026-12-05), with the
   // village and camp of their second icon sheets.
   // [width, height]: the pictures' proportions, for a width of 1.
-  const SITE_ICONS = { 4: { village: [1, 0.756], camp: [1, 0.914] }, 5: { village: [1, 0.63], camp: [1, 0.639] } };
+  const SITE_ICONS = { 5: { village: [1, 0.63], camp: [1, 0.639] }, 6: { village: [1, 0.749], camp: [1, 0.781] } };
   const SITE_SHARE = 2 / 5; // first a fifth; twice that (the user's choice, 2026-12-05)
   // The width of a village or camp on the flat map, before UI.cityK: a share
   // of a tier-3 castle as first drawn (before GEO_CITY's 3/4; map3d.js x ICON.city).
@@ -665,7 +666,7 @@
         ...Object.keys(cityIcons()).map((k) => `${d}cities/${k}.png`), `${d}cities/port.png`,
         ...Object.keys(fortIcons()).filter((k) => k !== "port").map((k) => `${d}forts/${k}.png`),
         ...(ink ? Object.keys(SITE_ICONS[S.MAP_ART]).map((k) => `${d}sites/${k}.png`) : []),
-        "assets/map4/icons/ui/flag_cloth.png", "assets/map4/icons/ui/flag_pole.png",
+        "assets/ui/flag_cloth.png", "assets/ui/flag_pole.png",
       ];
     },
   };
