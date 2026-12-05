@@ -177,40 +177,19 @@
   S.fullName = (c) => (c.jun ? `${c.jun} ${c.seat}${c.seat.endsWith("현") ? "" : "현"}` : c.name);
   S.cityProv = (id) => S.MAP.cities[id][1]; // fixed, as of 220
 
-  // Map projection. The far west and the far south are squeezed so the
-  // contested heartland gets most of the space. Used for the drawn outline;
-  // a map with a terrain picture is warped to fit the picture instead.
-  S.MAP_SIZE = { w: 2060, h: 1840 };
-  S.projectPlain = function (lat, lon) {
-    const lo = lon >= 103 ? lon : 103 - (103 - lon) * 0.45;
-    const la = lat >= 25 ? lat : 25 - (25 - lat) * 0.5;
-    return [Math.round((lo - 98.5) * 72 + 40), Math.round((42.8 - la) * 80 + 40)];
-  };
-  S.project = function (lat, lon) {
-    const t = S.MAP && S.MAP.terrain;
-    if (!t) return S.projectPlain(lat, lon);
-    if (!t.warp) t.warp = S.makeWarp(t.anchors);
-    const [x, y] = t.warp(lat, lon);
-    const sp = t.spread;
-    const d = sp ? Math.hypot(x - sp.x, y - sp.y) : Infinity;
-    if (d >= (sp ? sp.r : 0)) return [x, y];
-    const f = 1 + (sp.k - 1) * (1 - d / sp.r);
-    return [Math.round(sp.x + (x - sp.x) * f), Math.round(sp.y + (y - sp.y) * f)];
-  };
-  // Where a city or stronghold is drawn. On 5안 and 6안 (the same land):
-  // on its cell of the terrain grid, where its roads start (js/gridgame.js;
+  // Where a city or stronghold is drawn (5안 and 6안 are the same land): on
+  // its cell of the terrain grid, where its roads start (js/gridgame.js;
   // moved with tools/grid-editor.html), or at its true latitude and
-  // longitude when the grid has no cell for it. On the first painting: set
-  // by hand or projected.
+  // longitude when the grid has no cell for it.
   S.gridAt = (id) => {
     const M = S.MAP || (S.MAPS && S.MAPS.main);
     return (id && ((M && M.grid && M.grid.at && M.grid.at[id]) || (S.GRID_ROADS && S.GRID_ROADS.at && S.GRID_ROADS.at[id]))) || null;
   };
   S.placeXY = (id, lat, lon) => {
-    if (S.MAP_ART === 5 || S.MAP_ART === 6) { const at = S.gridAt(id); return at ? S.geoXY(at[0], at[1]) : S.geoXY(lat, lon); }
-    return (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
+    const at = S.gridAt(id);
+    return at ? S.geoXY(at[0], at[1]) : S.geoXY(lat, lon);
   };
-  // The geographic paintings (4안 at first, now 5안 and 6안) are drawn over the plain latitude-longitude
+  // The paintings (5안 and 6안) are drawn over the plain latitude-longitude
   // sketch of tools/mapgen.js --geo: places are where they truly are.
   const GEO = { lon0: 96, lon1: 129, lat0: 16, lat1: 43.5 };
   S.geoXY = function (lat, lon) {
@@ -242,95 +221,20 @@
   // The paintings, for the tools: n -> { image, seasons, hi }.
   S.artInfo = (n) => (n === 5 ? ART5 : n === 6 || n === 4 ? ART6 : null);
 
-  S.MAP_ART = 1; // the painting shown (S.setMapArt)
+  S.MAP_ART = 6; // the painting shown (S.setMapArt)
 
-  // Show the map in painting n (1, 5 or 6; 4 turns to 6): the pictures and every place.
-  // hi: the same seasons at twice the size, for a close zoom (or null).
+  // Show the map in painting n (5, or 6 for anything else; 4안 is gone, 6안 is in its place):
+  // the pictures and every place. hi: the same seasons at twice the size, for a close zoom.
   S.setMapArt = function (n, state) {
     const t = (S.MAP || (S.MAPS && S.MAPS.main) || {}).terrain;
     if (!t) return;
-    if (!t.art1) t.art1 = { image: t.image, seasons: t.seasons, mini: t.mini, hi: null };
-    S.MAP_ART = n === 5 ? 5 : n === 4 || n === 6 ? 6 : 1; // 4안 is gone: 6안 in its place
-    Object.assign(t, S.MAP_ART === 6 ? { image: ART6.seasons[1], seasons: ART6.seasons, mini: ART6.mini, hi: ART6.hi }
-      : S.MAP_ART === 5 ? { image: ART5.seasons[1], seasons: ART5.seasons, mini: ART5.mini, hi: ART5.hi } : t.art1);
+    S.MAP_ART = n === 5 ? 5 : 6;
+    const A = S.MAP_ART === 5 ? ART5 : ART6;
+    Object.assign(t, { image: A.seasons[1], seasons: A.seasons, mini: A.mini, hi: A.hi });
     if (!state) return;
     for (const c of Object.values(state.cities)) { const m = S.MAP.cities[c.id]; [c.x, c.y] = S.placeXY(c.id, m[3], m[4]); }
     for (const f of Object.values(state.forts || {})) [f.x, f.y] = S.placeXY(f.id, f.lat, f.lon);
   };
-
-  // A thin-plate spline through anchor points, from (lat, lon) to picture
-  // pixels. A little smoothing keeps a misplaced anchor from twisting the map.
-  S.makeWarp = function (anchors, smooth = 0.3) {
-    const pts = anchors.map((a) => [a[3], a[2]]);
-    const n = pts.length;
-    const U = (r2) => (r2 > 0 ? r2 * Math.log(r2) : 0);
-    const solve = (M, b) => {
-      const m = M.map((row, i) => [...row, b[i]]);
-      for (let c = 0; c < m.length; c++) {
-        let p = c;
-        for (let r = c + 1; r < m.length; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
-        [m[c], m[p]] = [m[p], m[c]];
-        for (let r = 0; r < m.length; r++) {
-          if (r === c) continue;
-          const f = m[r][c] / m[c][c];
-          for (let k = c; k <= m.length; k++) m[r][k] -= f * m[c][k];
-        }
-      }
-      return m.map((row, i) => row[m.length] / row[i]);
-    };
-    const M = [];
-    for (let i = 0; i < n; i++) {
-      const row = [];
-      for (let j = 0; j < n; j++) {
-        const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1];
-        row.push(U(dx * dx + dy * dy) + (i === j ? smooth : 0));
-      }
-      M.push([...row, 1, pts[i][0], pts[i][1]]);
-    }
-    for (let k = 0; k < 3; k++) M.push([...pts.map((p) => (k === 0 ? 1 : p[k - 1])), 0, 0, 0]);
-    const wx = solve(M, [...anchors.map((a) => a[0]), 0, 0, 0]);
-    const wy = solve(M, [...anchors.map((a) => a[1]), 0, 0, 0]);
-    const at = (w, u, v) => {
-      let s = w[n] + w[n + 1] * u + w[n + 2] * v;
-      for (let i = 0; i < n; i++) { const dx = u - pts[i][0], dy = v - pts[i][1]; s += w[i] * U(dx * dx + dy * dy); }
-      return s;
-    };
-    return (lat, lon) => [Math.round(at(wx, lon, lat)), Math.round(at(wy, lon, lat))];
-  };
-
-  // Rough land outline and islands, as [lat, lon] points.
-  const land = [
-    [45, 90], [45, 130], [34.3, 130], [34.4, 126.6], [35.0, 126.3], [36.0, 126.5], [37.6, 126.6], [37.9, 125.3],
-    [38.7, 125.0], [39.6, 124.6], [39.85, 124.3], [39.9, 124.1], [39.3, 122.9], [38.8, 121.3], [39.5, 121.5],
-    [40.6, 122.2], [40.9, 121.8], [40.9, 121.1], [40.0, 119.8], [39.9, 119.6], [39.0, 117.7], [38.4, 117.6],
-    [37.7, 118.9], [37.2, 119.0], [37.6, 120.3], [37.8, 120.8], [37.5, 121.4], [37.5, 122.4], [37.1, 122.6],
-    [36.1, 120.4], [35.4, 119.5], [34.7, 119.4], [33.8, 120.3], [31.9, 121.8], [31.2, 121.8], [30.7, 121.0],
-    [30.0, 121.6], [29.9, 121.9], [28.6, 121.5], [28.0, 120.9], [26.1, 119.6], [24.5, 118.1], [23.4, 116.7],
-    [22.8, 115.4], [22.3, 114.2], [22.2, 113.6], [21.2, 110.4], [20.3, 110.2], [21.5, 109.6], [21.5, 109.1],
-    [21.6, 108.3], [21.0, 107.2], [20.8, 106.7], [20.0, 106.2], [19.8, 105.9], [18.7, 105.7], [17.5, 106.6],
-    [16.5, 107.6], [15.5, 108.6], [13.0, 109.5], [13.0, 90],
-  ];
-  const islands = [
-    [[20.1, 110.6], [20.0, 111.0], [19.2, 110.6], [18.3, 109.6], [18.6, 108.7], [19.6, 108.7], [20.1, 109.6]],
-    [[25.3, 121.5], [24.0, 121.7], [22.0, 120.8], [23.0, 120.1], [24.6, 120.7]],
-  ];
-  // Yellow River (Later Han course), Wei, Han, Yangtze, Huai, Xiang, Gan, Min, Xi, Red, Liao.
-  const rivers = [
-    [[35.5, 102.5], [36.1, 103.8], [37.5, 105.2], [38.5, 106.3], [39.7, 106.8], [40.3, 107.0], [40.8, 108.5],
-      [40.55, 110.0], [40.25, 111.2], [39.4, 111.2], [37.5, 110.6], [35.6, 110.4], [34.6, 110.3], [34.85, 111.5],
-      [34.9, 112.9], [34.9, 113.6], [35.4, 114.6], [35.8, 115.1], [36.5, 115.9], [37.2, 117.0], [37.6, 118.2], [37.7, 118.9]],
-    [[34.6, 105.7], [34.4, 107.2], [34.3, 108.9], [34.55, 110.2]],
-    [[33.1, 106.7], [32.7, 109.0], [32.6, 110.8], [32.0, 112.1], [31.2, 112.6], [30.6, 114.3]],
-    [[28.8, 104.6], [28.9, 105.4], [29.6, 106.6], [30.8, 108.4], [31.0, 109.5], [30.7, 111.3], [30.3, 112.2],
-      [29.4, 113.1], [30.6, 114.3], [29.7, 116.0], [30.5, 117.0], [31.3, 118.4], [32.0, 118.8], [32.2, 119.4], [31.4, 121.6]],
-    [[32.5, 113.5], [32.4, 115.0], [32.6, 116.5], [33.0, 117.5], [33.5, 118.7], [34.0, 119.8]],
-    [[25.6, 111.0], [26.4, 111.6], [27.3, 112.7], [28.2, 112.9], [29.0, 112.9], [29.4, 113.1]],
-    [[25.9, 114.9], [27.1, 115.0], [28.7, 115.9], [29.7, 116.0]],
-    [[31.0, 103.6], [30.0, 103.9], [28.8, 104.6]],
-    [[23.5, 109.0], [23.5, 111.3], [23.1, 112.5], [22.8, 113.5]],
-    [[22.5, 103.9], [21.3, 105.4], [21.0, 105.9], [20.3, 106.5]],
-    [[42.5, 123.5], [41.5, 122.8], [40.8, 122.2]],
-  ];
 
   // Roads between neighbouring cities, including the main passes and river
   // routes. A road may stand for the way through a commandery that is not on
@@ -391,90 +295,18 @@
     ["zuopingyi", "tongguan"], ["yingchuan", "hulao"], ["bajun", "jiameng"], ["hefei", "ruxu"], // 합비에서 유수구로
   ];
 
-  // The painted terrain map (assets/map/terrain_*.jpg, 2048 x 2048, one for
-  // each season; mini.jpg is a plainer one for the small maps). It is a
-  // picture, not a survey, so places are fitted to it: these anchors tie
-  // landmarks on the picture to their real latitude and longitude, and a
-  // smooth warp through them places everything else. [x, y, lat, lon]
-  const terrain = {
-    image: "assets/map/terrain_summer.jpg", w: 2048, h: 2048,
-    seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map/terrain_${s}.jpg`), // S.seasonOf order
-    mini: "assets/map/mini.jpg",
-    anchors: [
-      [1090, 180, 40.2, 111.2], // 황하 하투의 북동쪽 굽이
-      [860, 140, 40.3, 107.0], // 하투의 북서쪽 굽이
-      [1022, 628, 34.6, 110.3], // 동관, 위수가 황하에 드는 곳
-      [1528, 388, 37.7, 118.9], // 황하 하구
-      [1406, 500, 36.75, 117.0], // 황하 하류, 제남 북쪽
-      [1290, 598, 35.75, 115.0], // 황하가 북동으로 꺾이는 곳 (복양 부근)
-      [1150, 612, 34.9, 113.2], // 황하, 호로관 북쪽
-      [1418, 215, 39.1, 117.7], // 발해 서쪽 해안
-      [1805, 410, 37.4, 122.7], // 산동반도 끝
-      [1840, 895, 31.4, 121.8], // 장강 하구
-      [1690, 930, 31.2, 120.2], // 태호
-      [1555, 760, 33.3, 118.7], // 홍택호
-      [1300, 1010, 30.58, 114.28], // 한수가 장강에 드는 곳
-      [1190, 1150, 29.3, 112.9], // 동정호
-      [1450, 1130, 29.1, 116.3], // 파양호
-      [740, 1090, 29.56, 106.55], // 가릉강이 장강에 드는 곳 (강주)
-      [580, 980, 30.66, 104.06], // 성도 평원
-      [780, 775, 33.07, 107.03], // 한중 분지
-      [1385, 1585, 23.13, 113.26], // 주강 삼각주 머리 (번우)
-      [1060, 1890, 19.2, 109.7], // 해남도
-      [1080, 1790, 20.3, 110.2], // 뇌주반도 끝
-      [1860, 1580, 23.7, 121.0], // 대만
-      [660, 1800, 21.03, 105.85], // 홍하 삼각주
-      [578, 500, 36.06, 103.83], // 금성 부근의 황하
-    ],
-    // The picture packs the north China plain tightly; spread places out
-    // from its middle, most at the centre and not at all at the rim.
-    spread: { x: 1300, y: 520, r: 380, k: 1.2 },
-    // Where every city and stronghold is drawn, set by hand with tools/map-editor.html.
-    // A place missing here falls back to the warp above.
-    pos: {
-      henan: [1136, 624], henei: [1200, 592], hedong: [1048, 590], hongnong: [1065, 638],
-      yingchuan: [1244, 709], runan: [1290, 804], peiguo: [1442, 725], qiao: [1363, 727],
-      chenliu: [1289, 652], dongjun: [1324, 570], shanyang: [1403, 619], taishan: [1442, 538],
-      weijun: [1275, 504], julu: [1277, 425], changshan: [1227, 359], hejian: [1330, 350],
-      bohai: [1412, 356], pingyuan: [1392, 439], zhuo: [1305, 264], guangyang: [1385, 240],
-      daijun: [1240, 188], liaoxi: [1548, 187], liaodong: [1804, 126], xuantu: [1780, 63],
-      lelang: [1993, 272], daifang: [1975, 342], shangdang: [1156, 509], taiyuan: [1125, 377],
-      yanmen: [1160, 254], xihe: [1026, 443], xiapi: [1527, 718], pengcheng: [1484, 630],
-      guangling: [1634, 747], donghai: [1581, 625], qiguo: [1518, 431], beihai: [1589, 452],
-      jinan: [1446, 480], donglai: [1712, 406], jingzhao: [914, 676], zuopingyi: [978, 611],
-      youfufeng: [853, 647], hanyang: [734, 582], longxi: [643, 572], wuwei: [596, 354],
-      jincheng: [588, 476], jiuquan: [230, 172], zhangye: [366, 243], shujun: [546, 999],
-      hanzhong: [792, 776], bajun: [740, 1090], guanghan: [618, 932],
-      badong: [948, 968], zangke: [742, 1343], yuexi: [425, 1224], yizhoujun: [423, 1489],
-      yongchang: [177, 1471], nanyang: [1164, 780], xinye: [1181, 858], xiangyang: [1165, 937], xincheng: [989, 874],
-      jiangxia: [1289, 919], nanjun: [1196, 1050], wuling: [1128, 1160], lingling: [1145, 1342],
-      changsha: [1237, 1223], guiyang: [1260, 1387], wuchang: [1327, 1040], jiujiang: [1466, 823],
-      lujiang: [1473, 976], wujun: [1725, 914], kuaiji: [1798, 980], danyang: [1615, 882],
-      yuzhang: [1429, 1160], nanhai: [1418, 1610], cangwu: [1161, 1568], jiaozhi: [712, 1813],
-      rinan: [774, 1997], hulao: [1175, 630], hangu: [1101, 627], tongguan: [1021, 642],
-      chencang: [844, 675], yangping: [711, 761], jiameng: [703, 833], jiange: [673, 868],
-      yiling: [1115, 1015], yijing: [1317, 306], hefei: [1475, 883],
-      // Ports, as the user placed them (tools/map-editor.html).
-      chibi: [1288, 1058], wulin: [1249, 1075], chanling: [1185, 1139], baqiu: [1222, 1174],
-      niuzhu: [1578, 882], louxian: [1772, 874], shangyu: [1852, 961],
-      changyang: [1670, 375], tajin: [1731, 292], liekou: [1923, 372],
-      ruxu: [1559, 914], guabu: [1609, 843],
-      wankou: [1472, 1008],
-      chaisang: [1427, 1075],
-      shiyang: [1315, 997],
-    },
-  };
+  // The painted terrain map: the picture, 2048 x 2048, one for each season
+  // (mini is a plainer one for the small maps); S.setMapArt fills in the
+  // pictures of the painting shown (6안 at first).
+  const terrain = { w: 2048, h: 2048 };
 
-  const proj = (pts) => pts.map(([la, lo]) => S.project(la, lo));
   S.MAPS["main"] = {
     cities,
     names,
     juns,
     seats,
-    land: proj(land),
-    islands: islands.map(proj),
-    rivers: rivers.map(proj),
     roads,
     terrain,
   };
+  S.setMapArt(S.MAP_ART);
 })(globalThis.SAM = globalThis.SAM || {});

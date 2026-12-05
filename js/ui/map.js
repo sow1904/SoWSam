@@ -185,7 +185,7 @@
   };
 
   // ---------- the small map in the corner ----------
-  // The whole land at a glance (assets/map/mini.jpg), the cities in their
+  // The whole land at a glance (mini.jpg of the painting), the cities in their
   // owners' colours, and a box for what the big map shows. A press or drag
   // on it moves the big map there. It folds away; the choice is remembered.
   const MINI_KEY = "sowsam.minimap";
@@ -300,12 +300,7 @@
   };
 
   // City icons by tier (1-5), each with a ruined form; the Han capital and an
-  // emperor's court show the palace. Art: the author's sheet, see assets/CREDITS.md.
-  // Icons cut from the sheet (tools/cut_assets.py): [width, height] in pixels.
-  const CITY_ICONS = {
-    c1: [150, 116], c2: [188, 155], c3: [186, 156], c4: [186, 169], c5: [187, 190], palace: [190, 188],
-    c1_ruin: [163, 113], c2_ruin: [188, 160], c3_ruin: [185, 154], c4_ruin: [184, 137], c5_ruin: [184, 162], palace_ruin: [188, 165],
-  };
+  // emperor's court show the palace. Art: the author's sheets, see assets/CREDITS.md.
   // 5안 and 6안 each have their own icons, from the author's sheets
   // (tools/cut_assets45.py): the classic game look in assets/map5/icons,
   // 6안's painted look in assets/map6/icons (6안 took 4안's place, 2026-12-06). Drawn a little smaller than
@@ -322,16 +317,13 @@
       c1_ruin: [214, 141], c2_ruin: [219, 147], c3_ruin: [212, 132], c4_ruin: [212, 127], c5_ruin: [213, 128], palace_ruin: [217, 138],
     },
   };
-  // 5안 and 6안 lie on the same land (true latitude and longitude, as 4안 did).
-  const geoArt = () => S.MAP_ART === 5 || S.MAP_ART === 6;
-  const inkIcons = geoArt; // the icons of the geographic maps (not the first painting's)
   // Their castles at 3/4 of the earlier 0.78 (the user's choice, 2026-12-05,
   // with the second sheets), passes at 1/2 of the earlier 2x, and these
   // passes mirrored left to right (the user's pick).
   const GEO_CITY = 0.78 * 0.75, GEO_PASS = 1;
   const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan", "hulao"]); // 호로관 too (2026-12-06)
-  const mirrored = (f) => inkIcons() && f.kind === "pass" && f.built && MIRRORED.has(f.id);
-  const cityIcons = () => (inkIcons() ? CITY_GEO[S.MAP_ART] : CITY_ICONS);
+  const mirrored = (f) => f.kind === "pass" && f.built && MIRRORED.has(f.id);
+  const cityIcons = () => CITY_GEO[S.MAP_ART];
   // A glyph drawn about its place at the icons' scale (UI.iconK).
   const scaleAt = (p, k = UI.iconK) => (k === 1 ? "" : ` transform="translate(${p.x} ${p.y}) scale(${k}) translate(${-p.x} ${-p.y})"`);
   // 세력 깃발 (5안, 6안): a flag on a corner of the building, its cloth dyed the
@@ -376,7 +368,7 @@
     bing: ["xihe", "shangdang"],
     nanzhong: [["yuexi", "zangke", "yizhoujun"]], // 월수, 장가, 익주군
   };
-  const iconDir = () => (inkIcons() ? `assets/map${S.MAP_ART}/icons/` : "assets/");
+  const iconDir = () => `assets/map${S.MAP_ART}/icons/`;
   // Walls this low are a ruin: 낙양 in 191, or a city battered down in a siege.
   S.ruined = (p) => !!p && p.wallMax > 0 && p.wall < Math.max(150, p.wallMax * 0.2);
   // The tier a city is drawn at: its size, raised by growth. Each 40,000
@@ -424,7 +416,7 @@
       const cs = S.provinceCities(state, pid);
       if (!cs.length) continue;
       let x = cs.reduce((s, c) => s + c.x, 0) / cs.length, y = cs.reduce((s, c) => s + c.y, 0) / cs.length;
-      const at = geoArt() && PROV_AT4[pid];
+      const at = PROV_AT4[pid];
       if (at) {
         const [a, b, dx, dy] = at;
         const pts = (Array.isArray(a) ? a : [a, b]).map((id) => id && state.cities[id]).filter(Boolean);
@@ -455,14 +447,10 @@
     if (T && T.seasons && !UI.__seasonPics) UI.__seasonPics = T.seasons.map((src) => { const i = new Image(); i.src = src; return i; }); // fetch all, so a change does not flash
     const baseKey = T ? "terrain" : "outline";
     if (map.dataset.base !== baseKey || !$("#cityLayer")) {
-      const base = T
-        ? `<rect class="sea" x="-2000" y="-2000" width="${T.w + 4000}" height="${T.h + 4000}"/>` +
+      const base =
+        `<rect class="sea" x="-2000" y="-2000" width="${T.w + 4000}" height="${T.h + 4000}"/>` +
           `<image class="terrain-img" href="${img}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>` +
-          (T.hi ? `<image class="terrain-hi" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none" style="opacity:0"/>` : "")
-        : `<rect class="sea" x="-2000" y="-2000" width="${S.MAP_SIZE.w + 4000}" height="${S.MAP_SIZE.h + 4000}"/>` +
-          `<polygon class="land" points="${pts(M.land)}"/>` +
-          M.islands.map((i) => `<polygon class="land" points="${pts(i)}"/>`).join("") +
-          M.rivers.map((r) => `<polyline class="river" points="${pts(r)}"/>`).join("");
+          (T.hi ? `<image class="terrain-hi" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none" style="opacity:0"/>` : "");
       baseSvg.innerHTML = base;
       baseSvg.__fadeTo = null;
       map.innerHTML = LAYERS.map((id) => `<g id="${id}"></g>`).join("");
@@ -517,17 +505,14 @@
       const n = S.siteNode(id), flag = S.siteFlag && S.siteFlag(state, id);
       svg += `<g class="site-pt${id === UI.selected ? " sel" : ""}" data-city="${id}"><title>${n.name}${flag ? " · " + S.forceName(state, flag) : ""}</title>` +
         `<circle class="site-hit" cx="${n.x}" cy="${n.y}" r="9"/>` +
-        (inkIcons() ? siteBuilding("village", n.x, n.y, flag)
-          : `<circle class="site-dot" cx="${n.x}" cy="${n.y}" r="3"/>` + (flag ? pennant(flag, n.x, n.y, 13 * UI.iconK) : "")) + `</g>`;
+        siteBuilding("village", n.x, n.y, flag) + `</g>`;
     }
     UI.setHTML($("#roadLayer"), svg);
 
-    if (geoArt()) {
-      let defs = $("#flagDefs");
-      if (!defs) { defs = document.createElementNS("http://www.w3.org/2000/svg", "defs"); defs.id = "flagDefs"; $("#map").prepend(defs); }
-      const html = flagDefs();
-      if (defs.__html !== html) { defs.innerHTML = html; defs.__html = html; }
-    }
+    let defs = $("#flagDefs");
+    if (!defs) { defs = document.createElementNS("http://www.w3.org/2000/svg", "defs"); defs.id = "flagDefs"; $("#map").prepend(defs); }
+    const html = flagDefs();
+    if (defs.__html !== html) { defs.innerHTML = html; defs.__html = html; }
     setGlyphs($("#fortLayer"), Object.values(state.forts || {}).map((f) => (f.kind === "camp" ? campGlyph(f, targets) : fortGlyph(f, targets))));
     // The terrain picture packs the north China plain tightly, so icons shrink there.
     const k = T ? 0.72 : 1;
@@ -536,17 +521,15 @@
       const icon = cityIcon(c), [iw, ih] = cityIcons()[icon];
       // The art already grows with the tier; bigger tiers are also drawn a little larger.
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * (inkIcons() ? GEO_CITY : 1), h = w * ih / iw; // twice the first size (the user's choice)
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * GEO_CITY, h = w * ih / iw;
       const cls = ["city", c.id === UI.selected ? "sel" : "", targets.has(c.id) ? "target" : "", UI.home(c) ? "mine" : "", c.id === S.playerCity(state) ? "seat" : ""].join(" ");
       // The castle (and its banner) is drawn to the map's scale; its name and
       // numbers keep their size on screen, as the strongholds do.
       const foot = { x: c.x, y: c.y + h * 0.4 * UI.cityK };
       return `<g class="${cls}" data-city="${c.id}"><g${scaleAt(c, UI.cityK)}>` +
         `<circle class="ring" cx="${c.x}" cy="${c.y}" r="${2 * r + 4}"/>` +
-        // the owner: a flag in 5안 and 6안 (below), a coloured ground under the castle otherwise
-        (geoArt() ? "" : `<ellipse class="node" cx="${c.x}" cy="${c.y + h * 0.16}" rx="${w * 0.62}" ry="${w * 0.33}" fill="${UI.forceColor(c.owner)}"/>`) +
-        // the banner behind the castle, its pole a little below the icon's topmost point
-        (geoArt() && c.owner ? flagAt(c.owner, c.x, c.y - h * 0.48, h * FLAG.size) : "") +
+        // the owner's banner behind the castle, its pole a little below the icon's topmost point
+        (c.owner ? flagAt(c.owner, c.x, c.y - h * 0.48, h * FLAG.size) : "") +
         `<image class="icon" href="${iconDir()}cities/${icon}.png" x="${c.x - w / 2}" y="${c.y - h * 0.6}" width="${w}" height="${h}"/></g>` +
         // no numbers on the map: a place's troops are seen by opening it
         `<g${scaleAt(foot)}><text class="name" x="${c.x}" y="${foot.y + 9 * k}">${S.isCapital(state, c.id) ? "★" : ""}${c.name}</text></g></g>`;
@@ -555,33 +538,20 @@
     if (!(drag && UI.dragged)) applyView();
   };
 
-  // A small flag on a 거점 or camp, its foot at (x, y): the force's banner
-  // in 5안 and 6안, a pennant of its colour otherwise.
-  function pennant(fid, x, y, h) {
-    if (geoArt()) return flagAt(fid, x, y, h);
-    const w = h * 0.7;
-    return `<path class="pennant" d="M${r1(x)},${r1(y)} V${r1(y - h)} L${r1(x + w)},${r1(y - h * 0.75)} L${r1(x)},${r1(y - h * 0.5)}" fill="${UI.forceColor(fid)}"/>`;
-  }
-  // A camp (진, js/sites.js): the camp picture in the village's place (5안
-  // and 6안), else a tent; under its owner's flag.
+  // A camp (진, js/sites.js): the camp picture in the village's place,
+  // under its owner's flag.
   function campGlyph(f, targets) {
     const cls = ["fort camp", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
-    const s = 8, x = f.x, y = f.y;
-    if (inkIcons()) {
-      const h = villageW() * UI.cityK * SITE_ICONS[S.MAP_ART].camp[1], foot = { x, y: y + h * 0.45 };
-      return `<g class="${cls}" data-city="${f.id}"><circle class="site-hit" cx="${x}" cy="${y}" r="9"/>${siteBuilding("camp", x, y, f.owner)}` +
-        `<g${scaleAt(foot)}><text class="name" x="${x}" y="${foot.y + 9}">${f.name} 진</text></g></g>`;
-    }
-    const tent = `<path class="tent" d="M${x - s},${y + 5} L${x},${y - 7} L${x + s},${y + 5} Z"/><path class="tent-door" d="M${x - 2.5},${y + 5} L${x},${y - 1} L${x + 2.5},${y + 5} Z"/>`;
-    const foot = { x, y: y + 8 * UI.fortK };
-    return `<g class="${cls}" data-city="${f.id}"><g${scaleAt(f, UI.fortK)}><circle class="ring" cx="${x}" cy="${y}" r="12"/>${tent}${f.owner ? pennant(f.owner, x + 1, y - 6, 13) : ""}</g>` +
+    const x = f.x, y = f.y;
+    const h = villageW() * UI.cityK * SITE_ICONS[S.MAP_ART].camp[1], foot = { x, y: y + h * 0.45 };
+    return `<g class="${cls}" data-city="${f.id}"><circle class="site-hit" cx="${x}" cy="${y}" r="9"/>${siteBuilding("camp", x, y, f.owner)}` +
       `<g${scaleAt(foot)}><text class="name" x="${x}" y="${foot.y + 9}">${f.name} 진</text></g></g>`;
   }
   // How far from a place's centre an arrow starts or ends: clear of its icon.
   function clearance(id) {
-    if (state.cities[id]) return (inkIcons() ? 15 : 20) * UI.cityK;
+    if (state.cities[id]) return 15 * UI.cityK;
     const f = state.forts && state.forts[id];
-    if (f) return (f.kind === "pass" && f.built ? (inkIcons() ? 10 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
+    if (f) return (f.kind === "pass" && f.built ? 10 * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
     return 6 * UI.iconK;
   }
   // The arrow from a place to one next to it: a plain bow on the straight
@@ -609,12 +579,11 @@
 
   // A stronghold on the map: a gatehouse for a pass, a walled square for a
   // fort. Unbuilt sites are drawn faintly.
-  const FORT_ICONS = { pass: [28, 26], fort: [30, 22], port: [30, 22], site: [26, 15], fort_ruin: [26, 24] }; // display sizes
   const FORT_GEO = {
     5: { pass: [20.9, 15.8], pass_ruin: [23.7, 14.7], fort: [24, 17.5], fort_ruin: [23.7, 16.6], port: [28, 16.4], site: [24.5, 16.7] },
     6: { pass: [20.3, 17.3], pass_ruin: [20.1, 16.5], fort: [24, 16.7], fort_ruin: [23.6, 15.8], port: [21, 16.6], site: [23, 16.9] }, // passes as 4안's were; the port at 3/4 (the user's choice, 2026-12-06)
   };
-  const fortIcons = () => (inkIcons() ? FORT_GEO[S.MAP_ART] : FORT_ICONS);
+  const fortIcons = () => FORT_GEO[S.MAP_ART];
   // 마을 and 진 (5안 and 6안): every 거점 shows a village about a fifth of a
   // castle's width; a camp pitched there shows the camp picture at the same
   // size, in its place. why: the user's design (2026-12-05), with the
@@ -635,11 +604,11 @@
   }
   function fortGlyph(f, targets) {
     const cls = ["fort", f.built ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
-    const icon = !f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind;
-    const big = f.kind === "pass" && f.built ? (inkIcons() ? GEO_PASS : 1.5) : 1; // passes drawn larger with the classic icons (the user's choice: 1.5x)
+    const icon = !f.built ? "site" : S.ruined(f) ? (f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind;
+    const big = f.kind === "pass" && f.built ? GEO_PASS : 1;
     const [iw, ih] = fortIcons()[icon].map((v) => v * big);
-    const shape = (f.built && !geoArt() ? `<ellipse class="fnode" cx="${f.x}" cy="${f.y + ih * 0.16}" rx="${iw * 0.6}" ry="${iw * 0.3}" fill="${UI.forceColor(f.owner)}"/>` : "") +
-      (geoArt() && f.built && f.owner ? flagAt(f.owner, f.x, f.y - ih * 0.48, (ih / big) * FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2)) : "") +
+    const shape =
+      (f.built && f.owner ? flagAt(f.owner, f.x, f.y - ih * 0.48, (ih / big) * FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2)) : "") +
       `<image class="ficon" href="${iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png"${mirrored(f) ? ` transform="translate(${2 * f.x} 0) scale(-1 1)"` : ""} x="${f.x - iw / 2}" y="${f.y - ih * 0.6}" width="${iw}" height="${ih}"/>`;
     const label = f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`;
     const kf = f.kind === "port" ? UI.portK : f.kind === "pass" ? UI.passK : UI.fortK, foot = { x: f.x, y: f.y + ih * 0.42 * kf };
@@ -650,8 +619,8 @@
 
   // What the 3D map (js/ui/map3d.js) draws the same way as this one.
   UI.mapLook = {
-    geoArt, inkIcons, iconDir, cityIcon, cityIcons, FLAG, palace, SITE_ICONS, villageW, GEO_CITY, GEO_PASS, mirrored,
-    fortIcon: (f) => (!f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind),
+    iconDir, cityIcon, cityIcons, FLAG, palace, SITE_ICONS, villageW, GEO_CITY, GEO_PASS, mirrored,
+    fortIcon: (f) => (!f.built ? "site" : S.ruined(f) ? (f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind),
     fortIcons,
     fortLabel: (f) => (f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`),
     seasonPic: () => { const T = S.MAP && S.MAP.terrain; return T && T.seasons && S.seasonOf && state ? T.seasons[S.seasonOf(state.month)] : T && T.image; },
@@ -661,11 +630,11 @@
     // and every building and flag picture of the chosen look.
     seasonPics: () => { const T = (S.MAP || S.MAPS.main).terrain; return T ? T.seasons || [T.image] : []; },
     icons: () => {
-      const d = iconDir(), ink = inkIcons();
+      const d = iconDir();
       return [
         ...Object.keys(cityIcons()).map((k) => `${d}cities/${k}.png`), `${d}cities/port.png`,
         ...Object.keys(fortIcons()).filter((k) => k !== "port").map((k) => `${d}forts/${k}.png`),
-        ...(ink ? Object.keys(SITE_ICONS[S.MAP_ART]).map((k) => `${d}sites/${k}.png`) : []),
+        ...Object.keys(SITE_ICONS[S.MAP_ART]).map((k) => `${d}sites/${k}.png`),
         "assets/ui/flag_cloth.png", "assets/ui/flag_pole.png",
       ];
     },

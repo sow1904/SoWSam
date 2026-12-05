@@ -266,7 +266,7 @@
   S.useMap = function (id) {
     S.MAP = S.MAPS[id];
     if (!S.MAP) throw new Error("unknown map " + id);
-    S.MAP_SIZE = S.MAP.terrain ? { w: S.MAP.terrain.w, h: S.MAP.terrain.h } : { w: 2060, h: 1840 };
+    S.MAP_SIZE = { w: S.MAP.terrain.w, h: S.MAP.terrain.h };
     ADJ = {};
     // Neighbouring commanderies. A road that ends at a stronghold makes its
     // city a neighbour of the cities the stronghold's own road joins.

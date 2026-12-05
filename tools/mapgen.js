@@ -1,7 +1,7 @@
 // A terrain map drawn from the game's own data: the land outline and rivers
 // of js/data/map.js, mountain ranges listed below, noise for the rest. The
 // same input always gives the same picture, and it lines up with the places
-// on the map (both go through the first painting's warp, S.project).
+// on the map. Always on true latitude and longitude (the game's frame, S.geoXY).
 // Drawn at half size and doubled for a pixel-art look.
 // usage: node tools/mapgen.js <out.png> [season] [--places]
 //   season: spring | summer | autumn | winter (default summer)
@@ -9,8 +9,8 @@
 //   --ink: in ink and wash (tools/mapgen-ink.js); --lines: ink only, no paper or colour
 //   --control: bare shapes for ControlNet (coast, river banks, lakes, crests)
 //   --size=4096: the ink map drawn larger (2048 by default)
-//   --geo: true latitude and longitude, the cities at their true places
-//   --real: (with --geo --ink) mountains from the real heights (tools/dem.js)
+//   --geo: (no longer needed: the map is always on true latitude and longitude)
+//   --real: (with --ink) mountains from the real heights (tools/dem.js)
 const fs = require("fs"), path = require("path"), vm = require("vm");
 const { execFileSync } = require("child_process");
 for (const f of ["data/map.js"]) vm.runInThisContext(fs.readFileSync(path.join(__dirname, "..", "js", f), "utf8"), { filename: f });
@@ -21,10 +21,8 @@ const season = process.argv[3] && !process.argv[3].startsWith("--") ? process.ar
 const withPlaces = process.argv.includes("--places");
 
 const W = 1024, H = 1024, K = 2048 / W; // drawn at W x H, shown at 2048
-// --geo: a plain map of the real latitude and longitude (each degree of
-// latitude 1/cos 32° as long as one of longitude), with the cities at their
-// true places, instead of the painting's warp and the hand-set places.
-const GEO = process.argv.includes("--geo");
+// A plain map of the real latitude and longitude (each degree of latitude
+// 1/cos 32° as long as one of longitude), with the cities at their true places.
 const GEO_BOX = { lon0: 96, lon1: 129, lat0: 16, lat1: 43.5 }; // the game's world: 주천 to 낙랑, 일남 to 현도
 const geoXY = (la, lo) => {
   const sx = 2048 / (GEO_BOX.lon1 - GEO_BOX.lon0), sy = sx / Math.cos((32 * Math.PI) / 180);
@@ -37,13 +35,12 @@ const geoLL = (x, y) => {
   const top = (2048 - (GEO_BOX.lat1 - GEO_BOX.lat0) * sy) / 2;
   return [GEO_BOX.lat1 - (y - top) / sy, GEO_BOX.lon0 + x / sx];
 };
-const P = (la, lo) => { const [x, y] = GEO ? geoXY(la, lo) : S.project(la, lo); return [x / K, y / K]; };
-// Where a city is drawn (2048 px): its true place, or the game's.
-// --real (with --geo): the ink map draws its mountains from the real heights
+const P = (la, lo) => { const [x, y] = geoXY(la, lo); return [x / K, y / K]; };
+// --real: the ink map draws its mountains from the real heights
 // (tools/dem.js) that the road grid uses, not from the ranges listed below.
-const REAL = process.argv.includes("--real") ? (GEO ? require("./dem.js").load() : null) : null;
-if (process.argv.includes("--real") && !REAL) throw new Error("--real needs --geo and a height file in resources/dem (tools/dem.js)");
-const placeOf = (id, m) => (GEO ? geoXY(m[3], m[4]) : S.placeXY(id, m[3], m[4]));
+const REAL = process.argv.includes("--real") ? require("./dem.js").load() : null;
+if (process.argv.includes("--real") && !REAL) throw new Error("--real needs a height file in resources/dem (tools/dem.js)");
+const placeOf = (id, m) => geoXY(m[3], m[4]);
 
 // ---------- noise ----------
 let seed = 20261124;
@@ -59,14 +56,24 @@ const fbm = (x, y, oct = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 
 
 // ---------- the land ----------
 const M = S.MAPS.main;
-const raw = (name) => { const src = fs.readFileSync(path.join(__dirname, "..", "js", "data", "map.js"), "utf8"); return src; };
-// The outline as [lat, lon] (taken from the source, before projection).
-const src = raw();
-const grab = (name) => {
-  const i = src.indexOf(`const ${name} = [`);
-  const j = src.indexOf("];", i);
-  return eval(src.slice(i + `const ${name} = `.length, j + 1)); // our own data file
-};
+// The rivers as [lat, lon] (they were in js/data/map.js, for the first painting's outline).
+// Yellow River (Later Han course), Wei, Han, Yangtze, Huai, Xiang, Gan, Min, Xi, Red, Liao.
+const rivers = [
+  [[35.5, 102.5], [36.1, 103.8], [37.5, 105.2], [38.5, 106.3], [39.7, 106.8], [40.3, 107.0], [40.8, 108.5],
+    [40.55, 110.0], [40.25, 111.2], [39.4, 111.2], [37.5, 110.6], [35.6, 110.4], [34.6, 110.3], [34.85, 111.5],
+    [34.9, 112.9], [34.9, 113.6], [35.4, 114.6], [35.8, 115.1], [36.5, 115.9], [37.2, 117.0], [37.6, 118.2], [37.7, 118.9]],
+  [[34.6, 105.7], [34.4, 107.2], [34.3, 108.9], [34.55, 110.2]],
+  [[33.1, 106.7], [32.7, 109.0], [32.6, 110.8], [32.0, 112.1], [31.2, 112.6], [30.6, 114.3]],
+  [[28.8, 104.6], [28.9, 105.4], [29.6, 106.6], [30.8, 108.4], [31.0, 109.5], [30.7, 111.3], [30.3, 112.2],
+    [29.4, 113.1], [30.6, 114.3], [29.7, 116.0], [30.5, 117.0], [31.3, 118.4], [32.0, 118.8], [32.2, 119.4], [31.4, 121.6]],
+  [[32.5, 113.5], [32.4, 115.0], [32.6, 116.5], [33.0, 117.5], [33.5, 118.7], [34.0, 119.8]],
+  [[25.6, 111.0], [26.4, 111.6], [27.3, 112.7], [28.2, 112.9], [29.0, 112.9], [29.4, 113.1]],
+  [[25.9, 114.9], [27.1, 115.0], [28.7, 115.9], [29.7, 116.0]],
+  [[31.0, 103.6], [30.0, 103.9], [28.8, 104.6]],
+  [[23.5, 109.0], [23.5, 111.3], [23.1, 112.5], [22.8, 113.5]],
+  [[22.5, 103.9], [21.3, 105.4], [21.0, 105.9], [20.3, 106.5]],
+  [[42.5, 123.5], [41.5, 122.8], [40.8, 122.2]],
+];
 // The game's outline is rough; the drawing uses a finer one of its own.
 const landLL = [
   [45, 90], [45, 131], [40.5, 129.8], [39.0, 127.8], [37.5, 129.3], [35.5, 129.4], [35.0, 128.5], [34.6, 127.5], [34.4, 126.5],
@@ -89,7 +96,7 @@ const islandsLL = [
 ];
 // [width, points]: the game's rivers (the Yellow River and the Yangzi the
 // widest) and their tributaries.
-const riversLL = grab("rivers").map((pts, i) => [[3, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2][i] || 2, pts]).concat([
+const riversLL = rivers.map((pts, i) => [[3, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2][i] || 2, pts]).concat([
   [1.5, [[38.8, 111.9], [37.9, 112.5], [37.0, 111.9], [36.0, 111.5], [35.6, 110.6]]], // 분수
   [1.5, [[34.1, 110.6], [34.4, 111.8], [34.68, 112.45], [34.75, 113.0]]], // 낙수
   [1.5, [[34.4, 113.2], [33.6, 114.0], [33.0, 115.0], [32.5, 116.5]]], // 영수
@@ -229,7 +236,6 @@ for (const [la, lo, r] of PLAINS) {
 
 // The hidden 10 km grid the roads are found on (tools/grid-build.js).
 if (process.argv.includes("--grid")) {
-  if (!GEO) throw new Error("--grid needs --geo: the grid is laid on true latitude and longitude");
   require("./grid-build.js")({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, LAKES, S, M, out });
   process.exit(0);
 }
