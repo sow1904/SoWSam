@@ -19,12 +19,16 @@
   // How far a computer lord means to reach (js/data/ambition.js):
   // {reach, key, want} with want the provinces (주) or regions (지방) he
   // means to hold, or null for one who would have the whole realm.
-  S.AMBITION = { retake: 36 }; // months a lost city is still wanted back
+  // retake: months a lost city is still wanted back; realm: the share of all
+  // cities past which any lord means to have the whole realm (why: a lord of
+  // 주 or 지방 reach holding 74 of 77 cities never wanted the last region).
+  S.AMBITION = { retake: 36, realm: 0.5 };
   S.domainOf = function (state, fid) {
     const f = state.forces[fid];
     const ruler = f && state.officers[f.ruler];
     const reach = S.reachOf(ruler);
     if (reach === "천하") return null;
+    if (S.citiesOf(state, fid).length >= S.AMBITION.realm * S.cityList(state).length) return null;
     if (reach === "성") return { reach, key: null, want: new Set() };
     const key = reach === "주" ? (c) => c.prov : (c) => S.regionOf(c);
     const cap = state.cities[S.capitalOf(state, fid)];
