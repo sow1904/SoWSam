@@ -329,7 +329,7 @@
   // with the second sheets), passes at 1/2 of the earlier 2x, and these
   // passes mirrored left to right (the user's pick).
   const GEO_CITY = 0.78 * 0.75, GEO_PASS = 1;
-  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan", "hulao"]); // 호로관 too (2026-12-06)
   const mirrored = (f) => inkIcons() && f.kind === "pass" && f.built && MIRRORED.has(f.id);
   const cityIcons = () => (inkIcons() ? CITY_GEO[S.MAP_ART] : CITY_ICONS);
   // A glyph drawn about its place at the icons' scale (UI.iconK).
@@ -612,7 +612,7 @@
   const FORT_ICONS = { pass: [28, 26], fort: [30, 22], port: [30, 22], site: [26, 15], fort_ruin: [26, 24] }; // display sizes
   const FORT_GEO = {
     5: { pass: [20.9, 15.8], pass_ruin: [23.7, 14.7], fort: [24, 17.5], fort_ruin: [23.7, 16.6], port: [28, 16.4], site: [24.5, 16.7] },
-    6: { pass: [20.3, 17.3], pass_ruin: [20.1, 16.5], fort: [24, 16.7], fort_ruin: [23.6, 15.8], port: [28, 22.1], site: [23, 16.9] }, // passes as 4안's were
+    6: { pass: [20.3, 17.3], pass_ruin: [20.1, 16.5], fort: [24, 16.7], fort_ruin: [23.6, 15.8], port: [21, 16.6], site: [23, 16.9] }, // passes as 4안's were; the port at 3/4 (the user's choice, 2026-12-06)
   };
   const fortIcons = () => (inkIcons() ? FORT_GEO[S.MAP_ART] : FORT_ICONS);
   // 마을 and 진 (5안 and 6안): every 거점 shows a village about a fifth of a
