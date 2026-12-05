@@ -689,7 +689,7 @@ function setup() {
     const look = L(), ink = look.inkIcons();
     // castles
     for (const c of S.cityList(state)) {
-      const icon = look.cityIcon(c), [iw, ih] = (ink ? look.CITY_ICONS4 : look.CITY_ICONS)[icon];
+      const icon = look.cityIcon(c), [iw, ih] = look.cityIcons()[icon];
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
       const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? 0.78 : 1) * ICON.city, h = (w * ih) / iw;
       const p = W(c.x, c.y);
@@ -706,7 +706,12 @@ function setup() {
     for (const f of Object.values(state.forts || {})) {
       const p = W(f.x, f.y);
       let w, h, sp;
-      if (f.kind === "camp") {
+      if (f.kind === "camp" && ink) {
+        // the camp picture in the village's place, at its size (as the flat map)
+        w = look.villageW() * ICON.city; h = w * look.SITE_ICONS[S.MAP_ART].camp[1];
+        sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}sites/camp.png`, { aniso: true })), p, w, h, 0.5, 0.4);
+        if (f.owner) flagOn(f.owner, p, h * 0.45, w * 0.9);
+      } else if (f.kind === "camp") {
         w = 18 * ICON.other; h = 13.5 * ICON.other;
         sp = putSprite(pBuild.take(), spriteMat(tentTex()), p, w, h, 0.5, 0.25);
         if (f.owner) flagOn(f.owner, p, h * 0.6, 13 * ICON.other);
@@ -719,17 +724,29 @@ function setup() {
       }
       sp.userData.id = f.id; sp.userData.tip = null;
       pickables.push(sp);
-      if (f.id === UI.selected) ringAt(p, 13 * (w / 24), "#ffd76a");
-      else if (targets.has(f.id)) ringAt(p, 13 * (w / 24), "#ff6a55", true);
+      const rr = f.kind === "camp" && ink ? w * 0.7 : 13 * (w / 24);
+      if (f.id === UI.selected) ringAt(p, rr, "#ffd76a");
+      else if (targets.has(f.id)) ringAt(p, rr, "#ff6a55", true);
       const cls = ["fort", f.kind === "camp" ? "camp" : "", f.built || f.kind === "camp" ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
       label("p:" + f.id, f.kind === "camp" ? `${f.name} 진` : look.fortLabel(f), cls, p, h * 0.4 + 1, f.id);
     }
-    // 거점: small dots, named on hover; a flag where an army last passed
+    // 거점: a village a fifth of a castle's size (4안, 5안; else a small
+    // dot), named on hover; a flag where an army last passed
     for (const id of S.siteIds ? S.siteIds() : []) {
       if (state.forts && state.forts[id]) continue;
       const n = S.siteNode(id), flag = S.siteFlag && S.siteFlag(state, id);
       const p = W(n.x, n.y);
       const on = id === UI.selected;
+      if (ink) {
+        const w = look.villageW() * ICON.city, h = w * look.SITE_ICONS[S.MAP_ART].village[1];
+        const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}sites/village.png`, { aniso: true })), p, w, h, 0.5, 0.4);
+        sp.userData.id = id;
+        sp.userData.tip = `${n.name}${flag ? " · " + S.forceName(state, flag) : ""}`;
+        pickables.push(sp);
+        if (flag) flagOn(flag, p, h * 0.45, w * 0.9);
+        if (on) ringAt(p, w * 0.7, "#ffd76a");
+        continue;
+      }
       const sp = screenSprite(dotTex(on ? "#ffcf5a" : "rgba(225, 215, 190, 0.95)"), null, p, on ? 11 : 8, on ? 11 : 8);
       sp.userData.id = id;
       sp.userData.tip = `${n.name}${flag ? " · " + S.forceName(state, flag) : ""}`;

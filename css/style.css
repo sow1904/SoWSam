@@ -323,6 +323,11 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 .camp .tent-door { fill: #4a3a28; }
 .site-hit { fill: transparent; r: calc(9px * var(--k, 1)); }
 .site-pt:hover .site-dot, .site-pt.sel .site-dot { fill: #ffcf5a; opacity: 1; }
+/* 마을 and 진 pictures (4안, 5안): a ring when hovered or picked */
+.vring { fill: none; stroke: transparent; stroke-width: 1.5; }
+.site-pt:hover .vring, .camp:hover .vring { stroke: rgba(255, 207, 90, 0.7); }
+.site-pt.sel .vring, .camp.sel .vring { stroke: #ffd76a; stroke-width: 2; animation: pulse 1.6s ease-in-out infinite; }
+.camp.target .vring { stroke: #ff6a55; stroke-dasharray: 3 2; }
 /* Arrows from the place picked to the places next to it on the roads. */
 .nb-arrow, .nb-arrow-target, .nb-arrow-sea { fill: none; stroke: #ffcf5a; stroke-width: calc(2.6px * var(--k, 1)); stroke-linecap: round; opacity: 0.95; pointer-events: none; filter: drop-shadow(0 0 calc(1.5px * var(--k, 1)) rgba(0, 0, 0, 0.7)); }
 .nb-arrow-target { stroke: #ff6a4d; }
