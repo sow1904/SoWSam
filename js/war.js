@@ -62,6 +62,14 @@
     // (a share of the army that took it), so the foe cannot simply walk back in.
     occupy: { months: 12, share: 0.35 },
     capitalPull: 0.25, // a campaign leans toward the enemy capital: taking it shakes the realm
+    // A vacant city is a target for any campaign, even one waged against a
+    // force, and looks this much easier than its walls. why: after the first
+    // year only foes were chosen, so a vacant city off the roads stayed empty
+    // for good and the realm could never be united (it must hold every city).
+    vacantEdge: 0.5,
+    // 귀부: a vacant city whose every neighbouring city is held by one force
+    // gives itself to that force after this many months.
+    vacantJoin: 12,
     newsKm: 80, // km a day that news of an army travels
     answer: { days: 25, over: 1.3 }, // an army sent to meet an invader: at most this far, this much stronger
     // A main army marches with at least min men and leaves guard of the seat's
@@ -688,9 +696,11 @@
     const foeCap = war && war.aim !== "border" ? S.capitalOf(state, war.foe) : null;
     for (const way of ways) {
       const t = S.place(state, way.id);
-      if (war && t.owner !== war.foe) continue;
+      const vacant = !t.owner && !!state.cities[t.id];
+      if (war && t.owner !== war.foe && !vacant) continue;
       const j = judge(t, way);
       if (!j) continue;
+      if (vacant) j.est.ratio += W.vacantEdge;
       const near = foeCap ? S.nodeKm(state, t.id, foeCap) : 0;
       j.score = (foeCap ? -near / 300 + Math.min(j.est.ratio, 2) - (t.id === foeCap ? 0 : 0.2) : j.est.ratio) - (j.wait || 0) * W.wait.cost;
       if (!best || j.score > best.score) best = Object.assign(j, { t, way });
@@ -922,6 +932,31 @@
       officers: crew.map((o) => o.id), troops: S.countsTotal(counts), unit, train: t.train, origin: t.id, target: capId });
   };
 
+  // ---------- vacant cities (귀부) ----------
+  // Each month: a vacant city that only one force borders (by its
+  // neighbouring cities) counts the months; after W.vacantJoin it is that
+  // force's. Not in the opening truce, when the AI takes them by arms.
+  S.runVacant = function (state) {
+    if (S.inTruce(state)) return;
+    for (const c of S.cityList(state)) {
+      if (c.owner) { if (c.vacant) delete c.vacant; continue; }
+      const owners = new Set(S.links(state, c.id).map((n) => state.cities[n]).filter((x) => x && x.owner).map((x) => x.owner));
+      if (owners.size !== 1) { delete c.vacant; continue; }
+      const fid = [...owners][0];
+      if (!c.vacant || c.vacant.fid !== fid) c.vacant = { fid, months: 0 };
+      if (++c.vacant.months < W.vacantJoin) continue;
+      delete c.vacant;
+      c.owner = fid;
+      c.lost = null;
+      c.delegate = null;
+      c.unrest = null;
+      c.posts = S.emptyPosts();
+      delete c.corps;
+      delete c.corpsFid;
+      S.addLog(state, `공백지 ${S.josa(c.name, "이", "가")} ${S.forceName(state, fid)}에 귀부했습니다.`, fid === state.playerForce ? "mine" : "info");
+    }
+  };
+
   // ---------- peace (강화) ----------
   // Two forces who have fought this past year keep a war record
   // (state.warLog: when it began, when they last struck, how many cities
@@ -938,7 +973,12 @@
       lose: { taken: 2, weary: 50, might: 0.5 }, // when the loser wants it
       win: { border: { taken: 1, weary: 35 }, decisive: { taken: 3, weary: 45 }, annihilate: { taken: 99, weary: 70 }, none: { taken: 1, weary: 30 } },
       cede: { border: 0, decisive: 1, annihilate: 2, none: 0 }, // cities the winner asks for besides what it took
-      years: 3, long: 36, // truce years; months after which any war may end
+      years: 2, long: 36, // truce years; months after which a war may end, once either side is tired (weary)
+      tired: 40,
+      // A winner this much mightier, with this many times the cities, fights
+      // on until this weary. why: a great power made peace after taking one
+      // border city and gave the last remnants years of truce.
+      dominant: { might: 2.5, cities: 3, weary: 70 },
       settle: 3, // months a war must last before peace (unless a main army is broken)
       answer: 1, // months the player has to answer
       rel: 10, // standing gained
@@ -1042,13 +1082,15 @@
     const [winner, loser] = ta > tb || (ta === tb && ma >= mb) ? [a, b] : [b, a];
     const lf = state.forces[loser], wf = state.forces[winner];
     const took = w.taken[winner] || 0;
-    const long = S.monthsElapsed(state) - w.since >= P.long;
+    const long = S.monthsElapsed(state) - w.since >= P.long && Math.max(lf.weariness, wf.weariness) >= P.tired;
     const loserWants = S.anyBroken(state, loser) || took >= P.lose.taken || lf.weariness >= P.lose.weary ||
       S.might(state, loser) / Math.max(1, S.might(state, winner)) < P.lose.might || long;
     const war = S.warAgainst(state, winner, loser);
     const aim = war ? war.aim : "none";
     const W2 = P.win[aim];
-    const winnerWants = took >= W2.taken || wf.weariness >= W2.weary || long;
+    const dominant = S.might(state, winner) / Math.max(1, S.might(state, loser)) >= P.dominant.might &&
+      S.citiesOf(state, winner).length >= P.dominant.cities * S.citiesOf(state, loser).length;
+    const winnerWants = dominant ? wf.weariness >= P.dominant.weary : took >= W2.taken || wf.weariness >= W2.weary || long;
     const settled = S.monthsElapsed(state) - w.since >= P.settle || S.anyBroken(state, loser);
     return { winner, loser, cede: cedable(state, loser, winner, P.cede[aim]), aim, loserWants: loserWants && settled, winnerWants: winnerWants && settled };
   };
