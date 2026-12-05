@@ -623,3 +623,8 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 .corpsflag.c3 { --corps: #d4a82a; color: #241a06; text-shadow: none; }
 .corpsflag.c4 { --corps: #ece6d6; color: #241a06; text-shadow: none; }
 .corpsflag.c5 { --corps: #1d1d1d; box-shadow: inset 0 0 0 1px #6a5433; }
+
+
+/* List scope picker (city and officer lists) */
+.scope { margin: 0 0 8px; }
+.scope select { margin-left: 6px; }
