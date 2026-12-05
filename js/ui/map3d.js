@@ -282,17 +282,6 @@ function setup() {
     if (dashed) g.setLineDash([16, 12]);
     g.beginPath(); g.arc(64, 64, 56, 0, Math.PI * 2); g.stroke();
   }));
-  const dotTex = (color) => once("dot" + color, () => canvasTex(32, 32, (g) => {
-    g.fillStyle = color; g.strokeStyle = "rgba(60, 45, 30, 0.8)"; g.lineWidth = 4;
-    g.beginPath(); g.arc(16, 16, 11, 0, Math.PI * 2); g.fill(); g.stroke();
-  }));
-  const tentTex = () => once("tent", () => canvasTex(64, 48, (g) => {
-    g.lineJoin = "round"; g.lineWidth = 3; g.strokeStyle = "#2a2014";
-    g.fillStyle = "#e4d3ad";
-    g.beginPath(); g.moveTo(6, 44); g.lineTo(32, 6); g.lineTo(58, 44); g.closePath(); g.fill(); g.stroke();
-    g.fillStyle = "#4a3a28";
-    g.beginPath(); g.moveTo(24, 44); g.lineTo(32, 24); g.lineTo(40, 44); g.closePath(); g.fill();
-  }));
   // Army tokens as the flat map draws them (UI.renderMarches): 凸 on foot, an
   // arrowhead for horsemen, a block for siege engines, a diamond otherwise.
   const TOKEN = {
@@ -672,9 +661,9 @@ function setup() {
   }
   // How far from a place an arrow starts or ends: clear of its building.
   function clearance(id) {
-    if (state.cities[id]) return (L().inkIcons() ? 13.5 : 18) * ICON.city;
+    if (state.cities[id]) return 13.5 * ICON.city;
     const f = state.forts && state.forts[id];
-    if (f) return Math.max(6, (f.kind === "pass" && f.built ? (L().inkIcons() ? 8 : 15) : 12) * ICON.other);
+    if (f) return Math.max(6, (f.kind === "pass" && f.built ? 8 : 12) * ICON.other);
     return 6;
   }
 
@@ -689,12 +678,12 @@ function setup() {
     startPools();
     pickables.length = 0;
     labelGen++;
-    const look = L(), ink = look.inkIcons();
+    const look = L();
     // castles
     for (const c of S.cityList(state)) {
       const icon = look.cityIcon(c), [iw, ih] = look.cityIcons()[icon];
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? look.GEO_CITY : 1) * ICON.city, h = (w * ih) / iw;
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * look.GEO_CITY * ICON.city, h = (w * ih) / iw;
       const p = W(c.x, c.y);
       const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}cities/${icon}.png`, { aniso: true })), p, w, h, 0.5, 0.4);
       sp.userData.id = c.id; sp.userData.tip = null;
@@ -709,52 +698,39 @@ function setup() {
     for (const f of Object.values(state.forts || {})) {
       const p = W(f.x, f.y);
       let w, h, sp;
-      if (f.kind === "camp" && ink) {
+      if (f.kind === "camp") {
         // the camp picture in the village's place, at its size (as the flat map)
         w = look.villageW() * ICON.city; h = w * look.SITE_ICONS[S.MAP_ART].camp[1];
         sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}sites/camp.png`, { aniso: true })), p, w, h, 0.5, 0.4);
         if (f.owner) flagOn(f.owner, p, h * 0.45, w * 0.9);
-      } else if (f.kind === "camp") {
-        w = 18 * ICON.other; h = 13.5 * ICON.other;
-        sp = putSprite(pBuild.take(), spriteMat(tentTex()), p, w, h, 0.5, 0.25);
-        if (f.owner) flagOn(f.owner, p, h * 0.6, 13 * ICON.other);
       } else {
         const icon = look.fortIcon(f);
-        const big = f.kind === "pass" && f.built ? (ink ? look.GEO_PASS : 1.5) : 1;
+        const big = f.kind === "pass" && f.built ? look.GEO_PASS : 1;
         [w, h] = look.fortIcons()[icon].map((v) => v * big * ICON.other);
         sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png`, { aniso: true, mirror: look.mirrored(f) }), null, false, f.built ? 1 : 0.55), p, w, h, 0.5, 0.4);
         if (f.built && f.owner) flagOn(f.owner, p, h * 0.48, (h / big) * look.FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2));
       }
       sp.userData.id = f.id; sp.userData.tip = null;
       pickables.push(sp);
-      const rr = f.kind === "camp" && ink ? w * 0.7 : 13 * (w / 24);
+      const rr = f.kind === "camp" ? w * 0.7 : 13 * (w / 24);
       if (f.id === UI.selected) ringAt(p, rr, "#ffd76a");
       else if (targets.has(f.id)) ringAt(p, rr, "#ff6a55", true);
       const cls = ["fort", f.kind === "camp" ? "camp" : "", f.built || f.kind === "camp" ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
       label("p:" + f.id, f.kind === "camp" ? `${f.name} 진` : look.fortLabel(f), cls, p, h * 0.4 + 1, f.id);
     }
-    // 거점: a village a fifth of a castle's size (5안, 6안; else a small
-    // dot), named on hover; a flag where an army last passed
+    // 거점: a village a fifth of a castle's size, named on hover; a flag where an army last passed
     for (const id of S.siteIds ? S.siteIds() : []) {
       if (state.forts && state.forts[id]) continue;
       const n = S.siteNode(id), flag = S.siteFlag && S.siteFlag(state, id);
       const p = W(n.x, n.y);
       const on = id === UI.selected;
-      if (ink) {
-        const w = look.villageW() * ICON.city, h = w * look.SITE_ICONS[S.MAP_ART].village[1];
-        const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}sites/village.png`, { aniso: true })), p, w, h, 0.5, 0.4);
-        sp.userData.id = id;
-        sp.userData.tip = `${n.name}${flag ? " · " + S.forceName(state, flag) : ""}`;
-        pickables.push(sp);
-        if (flag) flagOn(flag, p, h * 0.45, w * 0.9);
-        if (on) ringAt(p, w * 0.7, "#ffd76a");
-        continue;
-      }
-      const sp = screenSprite(dotTex(on ? "#ffcf5a" : "rgba(225, 215, 190, 0.95)"), null, p, on ? 11 : 8, on ? 11 : 8);
+      const w = look.villageW() * ICON.city, h = w * look.SITE_ICONS[S.MAP_ART].village[1];
+      const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}sites/village.png`, { aniso: true })), p, w, h, 0.5, 0.4);
       sp.userData.id = id;
       sp.userData.tip = `${n.name}${flag ? " · " + S.forceName(state, flag) : ""}`;
       pickables.push(sp);
-      if (flag) flagOn(flag, p, 0, 13);
+      if (flag) flagOn(flag, p, h * 0.45, w * 0.9);
+      if (on) ringAt(p, w * 0.7, "#ffd76a");
     }
     endLabels("p:");
     // what the clock redraws alone (M3.renderMarches) comes after this
