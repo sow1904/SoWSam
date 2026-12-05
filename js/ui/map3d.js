@@ -61,6 +61,8 @@ if (renderer) {
     console.error(e);
   }
 }
+// Ready or not: the loading window (js/ui/menu.js) waits for this.
+document.dispatchEvent(new Event("sowsam:map3d"));
 
 function setup() {
   const landH = (i) => Math.max(0, H[i]); // the sea stays flat, as painted
@@ -165,6 +167,14 @@ function setup() {
       ok(t);
     }, undefined, fail)));
     return paint.get(url);
+  }
+  // A picture the loading window already fetched and decoded (M3.preload).
+  function imgTex(img, aniso) {
+    const t = new THREE.Texture(img);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = aniso;
+    t.needsUpdate = true;
+    return t;
   }
   function dropPainting(url) {
     const p = paint.get(url);
@@ -881,6 +891,37 @@ function setup() {
     for (let i = 0; i < n; i++) { renderer.render(scene, camera); placeLabels(); }
     gl.finish();
     return (performance.now() - t0) / n;
+  };
+  // The loading window's pictures ([url, decoded image] pairs, js/ui/menu.js)
+  // made into textures and sent to the graphics card now, and the land drawn
+  // once off screen (its 2 million triangles and its shader), so the first
+  // look in the game does not wait. step() after each piece of work.
+  M3.preload = async function (pics, icons, step) {
+    const sent = [];
+    for (const [url, img] of pics) {
+      if (!img.naturalWidth || paint.has(url)) continue;
+      const t = imgTex(img, maxAniso);
+      paint.set(url, Promise.resolve(t));
+      sent.push(t);
+    }
+    for (const [url, img] of icons) {
+      if (!img.naturalWidth || texCache.has(url)) continue;
+      const t = imgTex(img, /\/ui\//.test(url) ? 1 : maxAniso); // as tex(): flags plain, buildings sharp
+      texCache.set(url, t);
+      sent.push(t);
+    }
+    const breathe = () => new Promise((ok) => setTimeout(ok));
+    for (const t of sent) {
+      renderer.initTexture(t);
+      if (step) step();
+      await breathe();
+    }
+    const rt = new THREE.WebGLRenderTarget(8, 8);
+    renderer.setRenderTarget(rt);
+    renderer.render(scene, camera);
+    renderer.setRenderTarget(null);
+    rt.dispose();
+    if (step) step();
   };
   M3.setDistance = (d) => { view.goal = clampD(d); view.anchor = null; redraw(); };
   // The land shown, as four corners in picture pixels (for the small map).

@@ -12,6 +12,64 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   };
 
+  // ---------- loading ----------
+  // Before the title, a window with a bar while the map's pictures load and,
+  // for the 3D map, three.js and the heights start and go to the graphics card,
+  // so the land is whole at the first look (the user's wish, 2026-12-05).
+  // The bar may be skipped after a few seconds; the rest goes on loading.
+  const SKIP_AFTER = 4000, GIVE_UP_3D = 30000; // ms
+  function picture(url) {
+    const img = new Image();
+    img.src = url;
+    return img.decode().then(() => [url, img], () => [url, img]); // a missing one is not waited for again
+  }
+  // The 3D map (a module, js/ui/map3d.js) says when it is ready or has failed.
+  function map3dSettled() {
+    return new Promise((ok) => {
+      if (UI.map3d && (UI.map3d.ready || UI.map3d.error)) return ok();
+      document.addEventListener("sowsam:map3d", ok, { once: true });
+      const el = document.querySelector('script[src$="map3d.js"]');
+      if (el) el.addEventListener("error", ok, { once: true });
+      setTimeout(ok, GIVE_UP_3D);
+    });
+  }
+  UI.loadAll = function () {
+    const pics = UI.mapLook.seasonPics(), icons = UI.mapLook.icons();
+    const want3d = UI.map3dWanted();
+    // Work: each picture, the 3D start, then each picture sent to the card and the land drawn once.
+    const total = pics.length + icons.length + (want3d ? 1 + pics.length + icons.length + 1 : 0);
+    let done = 0, over = false, what = "지형 그림과 건물 그림";
+    UI.openModal(hero(`<p class="scn">천하를 다투는 군웅의 시대</p>`) +
+      `<div class="loading"><div class="loadbar"><i></i></div><p class="hint center" id="loadWhat"></p>` +
+      `<p class="center"><button class="hidden" id="loadSkip" data-action="skipLoading">건너뛰기</button></p></div>`);
+    $("#modal .box").classList.add("titlebox", "menubox");
+    UI.modalLocked = true;
+    const show = () => {
+      if (over) return;
+      const p = Math.min(100, Math.round((done / total) * 100));
+      $("#modal .loadbar i").style.width = p + "%";
+      $("#loadWhat").textContent = `${what} 불러오는 중… ${p}%`;
+    };
+    const step = () => { done++; show(); };
+    const finish = () => { if (over) return; over = true; UI.actions.skipLoading = null; UI.showTitle(); };
+    UI.actions.skipLoading = finish;
+    setTimeout(() => { const b = $("#loadSkip"); if (!over && b) b.classList.remove("hidden"); }, SKIP_AFTER);
+    show();
+    const track = (p) => p.then((r) => { step(); return r; });
+    const flat = Promise.all([Promise.all(pics.map((u) => track(picture(u)))), Promise.all(icons.map((u) => track(picture(u))))]);
+    if (want3d) flat.then(() => { what = "입체 지도"; show(); });
+    const three = want3d ? map3dSettled().then(() => step()) : Promise.resolve();
+    Promise.all([flat, three]).then(async ([[p, i]]) => {
+      UI.keepSeasonPics(p.map(([, img]) => img));
+      if (want3d && UI.map3d && UI.map3d.ready) {
+        what = "입체 지도";
+        show();
+        try { await UI.map3d.preload(p, i, step); } catch (e) { console.error(e); }
+      }
+      finish();
+    });
+  };
+
   // ---------- main menu ----------
   UI.showTitle = function () {
     const slots = UI.slotList().filter((s) => s.info);
@@ -21,7 +79,8 @@
       `<button class="primary big" data-action="newGame">새로하기</button>` +
       `<button class="big" data-action="loadMenu" data-from="title"${slots.length ? "" : " disabled"}>이어하기</button>` +
       `</div>` +
-      `<p class="hint center">${last ? `마지막 저장: ${UI.slotName(last.slot)} · ${last.info.text}` : "저장한 게임이 없습니다."}</p>`);
+      `<p class="hint center">${last ? `마지막 저장: ${UI.slotName(last.slot)} · ${last.info.text}` : "저장한 게임이 없습니다."}</p>` +
+      (UI.map3dWanted() && UI.map3d && UI.map3d.error ? `<p class="hint center warn">입체 지도를 열 수 없어 평면 지도로 보여 드립니다: ${UI.map3d.error}</p>` : ""));
     $("#modal .box").classList.add("titlebox", "menubox");
   };
 

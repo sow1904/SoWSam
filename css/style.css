@@ -521,6 +521,11 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 #modal .box.menubox { max-width: 460px; }
 .mainmenu { display: grid; gap: 10px; max-width: 260px; margin: 26px auto 14px; }
 .mainmenu button { padding: 13px 0; font-size: 18px; letter-spacing: 6px; }
+/* The loading window before the title (js/ui/menu.js UI.loadAll). */
+.loading { margin: 30px auto 14px; max-width: 300px; min-height: 96px; }
+.loadbar { height: 8px; border: 1px solid var(--line); border-radius: 4px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.loadbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), var(--gold2)); transition: width 0.15s; }
+.hint.warn { color: var(--bad); }
 .hint.center { text-align: center; }
 #modal .box.scnbox { max-width: 1060px; }
 .scn-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 0 8px; }

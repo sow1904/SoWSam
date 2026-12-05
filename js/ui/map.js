@@ -157,6 +157,10 @@
   const MAP3D_KEY = "sowsam.map3d";
   UI.map3dWanted = () => { try { return localStorage.getItem(MAP3D_KEY) !== "0"; } catch (e) { return true; } };
   UI.map3dOn = () => !!(UI.map3d && UI.map3d.ready && UI.map3dWanted());
+  // Opened as a file (file://), the browser runs no module and lets WebGL use
+  // no picture from disk, so 3D cannot start: say so, and how to open it
+  // (SoWSam.bat at the top of the game's folder serves it on localhost).
+  if (location.protocol === "file:" && !UI.map3d) UI.map3d = { ready: false, error: "파일로 직접 열면 브라우저가 막습니다. SoWSam.bat로 여세요" };
   UI.setMap3d = function (on) {
     try { localStorage.setItem(MAP3D_KEY, on ? "1" : "0"); } catch (e) { /* not kept */ }
     if (UI.panorama) { // each map comes back from 전도 감상 first
@@ -600,7 +604,21 @@
     fortLabel: (f) => (f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`),
     seasonPic: () => { const T = S.MAP && S.MAP.terrain; return T && T.seasons && S.seasonOf && state ? T.seasons[S.seasonOf(state.month)] : T && T.image; },
     seasonHi: () => { const T = S.MAP && S.MAP.terrain; return T && T.hi && state ? T.hi[S.seasonOf ? S.seasonOf(state.month) : 1] : null; },
+    // What the loading window fetches before the title (js/ui/menu.js): the
+    // painting of every season (the close 4096 ones come when first wanted)
+    // and every building and flag picture of the chosen look.
+    seasonPics: () => { const T = (S.MAP || S.MAPS.main).terrain; return T ? T.seasons || [T.image] : []; },
+    icons: () => {
+      const d = iconDir(), ink = inkIcons();
+      return [
+        ...Object.keys(ink ? CITY_ICONS4 : CITY_ICONS).map((k) => `${d}cities/${k}.png`), `${d}cities/port.png`,
+        ...Object.keys(ink ? FORT_ICONS4 : FORT_ICONS).filter((k) => k !== "port").map((k) => `${d}forts/${k}.png`),
+        "assets/map4/icons/ui/flag_cloth.png", "assets/map4/icons/ui/flag_pole.png",
+      ];
+    },
   };
+  // The loading window's pictures, kept so the flat map's season change does not flash.
+  UI.keepSeasonPics = (imgs) => { UI.__seasonPics = imgs; };
 
   UI.battleTitle = function (b) {
     const where = S.placeName(state, b.place);
