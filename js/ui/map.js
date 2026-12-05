@@ -324,6 +324,12 @@
   // 4안 and 5안 lie on the same land: places, flags and province names are 4안's.
   const geoArt = () => S.MAP_ART === 4 || S.MAP_ART === 5;
   const inkIcons = geoArt; // the icons of the geographic maps (not the first painting's)
+  // Their castles at 3/4 of the earlier 0.78 (the user's choice, 2026-12-05,
+  // with the second sheets), passes at 1/2 of the earlier 2x, and these
+  // passes mirrored left to right (the user's pick).
+  const GEO_CITY = 0.78 * 0.75, GEO_PASS = 1;
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const mirrored = (f) => inkIcons() && f.kind === "pass" && f.built && MIRRORED.has(f.id);
   const cityIcons = () => (inkIcons() ? CITY_GEO[S.MAP_ART] : CITY_ICONS);
   // A glyph drawn about its place at the icons' scale (UI.iconK).
   const scaleAt = (p, k = UI.iconK) => (k === 1 ? "" : ` transform="translate(${p.x} ${p.y}) scale(${k}) translate(${-p.x} ${-p.y})"`);
@@ -529,7 +535,7 @@
       const icon = cityIcon(c), [iw, ih] = cityIcons()[icon];
       // The art already grows with the tier; bigger tiers are also drawn a little larger.
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * (inkIcons() ? 0.78 : 1), h = w * ih / iw; // twice the first size (the user's choice)
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * k * (inkIcons() ? GEO_CITY : 1), h = w * ih / iw; // twice the first size (the user's choice)
       const cls = ["city", c.id === UI.selected ? "sel" : "", targets.has(c.id) ? "target" : "", UI.home(c) ? "mine" : "", c.id === S.playerCity(state) ? "seat" : ""].join(" ");
       // The castle (and its banner) is drawn to the map's scale; its name and
       // numbers keep their size on screen, as the strongholds do.
@@ -572,9 +578,9 @@
   }
   // How far from a place's centre an arrow starts or ends: clear of its icon.
   function clearance(id) {
-    if (state.cities[id]) return 20 * UI.cityK;
+    if (state.cities[id]) return (inkIcons() ? 15 : 20) * UI.cityK;
     const f = state.forts && state.forts[id];
-    if (f) return (f.kind === "pass" && f.built ? (inkIcons() ? 18 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
+    if (f) return (f.kind === "pass" && f.built ? (inkIcons() ? 10 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
     return 6 * UI.iconK;
   }
   // The arrow from a place to one next to it: a plain bow on the straight
@@ -614,9 +620,9 @@
   // village and camp of their second icon sheets.
   // [width, height]: the pictures' proportions, for a width of 1.
   const SITE_ICONS = { 4: { village: [1, 0.756], camp: [1, 0.914] }, 5: { village: [1, 0.63], camp: [1, 0.639] } };
-  const SITE_SHARE = 1 / 5;
-  // The width of a village or camp on the flat map, before UI.cityK: a fifth
-  // of a tier-3 castle (as castles are drawn below; map3d.js x ICON.city).
+  const SITE_SHARE = 2 / 5; // first a fifth; twice that (the user's choice, 2026-12-05)
+  // The width of a village or camp on the flat map, before UI.cityK: a share
+  // of a tier-3 castle as first drawn (before GEO_CITY's 3/4; map3d.js x ICON.city).
   const villageW = () => 215 * 0.4 * (0.9 + 3 * 0.04) * 0.72 * 0.78 * SITE_SHARE;
   // The village (or camp) at (x, y): its picture, a ring for the pick, and
   // the flag over it.
@@ -629,11 +635,11 @@
   function fortGlyph(f, targets) {
     const cls = ["fort", f.built ? "" : "site", f.id === UI.selected ? "sel" : "", targets.has(f.id) ? "target" : "", UI.home(f) ? "mine" : ""].join(" ");
     const icon = !f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind;
-    const big = f.kind === "pass" && f.built ? (inkIcons() ? 2 : 1.5) : 1; // passes drawn larger (the user's choice: 2x with the ink icons, 1.5x with the classic ones)
+    const big = f.kind === "pass" && f.built ? (inkIcons() ? GEO_PASS : 1.5) : 1; // passes drawn larger with the classic icons (the user's choice: 1.5x)
     const [iw, ih] = fortIcons()[icon].map((v) => v * big);
     const shape = (f.built && !geoArt() ? `<ellipse class="fnode" cx="${f.x}" cy="${f.y + ih * 0.16}" rx="${iw * 0.6}" ry="${iw * 0.3}" fill="${UI.forceColor(f.owner)}"/>` : "") +
       (geoArt() && f.built && f.owner ? flagAt(f.owner, f.x, f.y - ih * 0.48, (ih / big) * FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2)) : "") +
-      `<image class="ficon" href="${iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png" x="${f.x - iw / 2}" y="${f.y - ih * 0.6}" width="${iw}" height="${ih}"/>`;
+      `<image class="ficon" href="${iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png"${mirrored(f) ? ` transform="translate(${2 * f.x} 0) scale(-1 1)"` : ""} x="${f.x - iw / 2}" y="${f.y - ih * 0.6}" width="${iw}" height="${ih}"/>`;
     const label = f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`;
     const kf = f.kind === "port" ? UI.portK : f.kind === "pass" ? UI.passK : UI.fortK, foot = { x: f.x, y: f.y + ih * 0.42 * kf };
     return `<g class="${cls}" data-city="${f.id}"><g${scaleAt(f, kf)}><circle class="ring" cx="${f.x}" cy="${f.y}" r="${13 * big}"/>${shape}</g>` +
@@ -643,7 +649,7 @@
 
   // What the 3D map (js/ui/map3d.js) draws the same way as this one.
   UI.mapLook = {
-    geoArt, inkIcons, iconDir, cityIcon, cityIcons, FLAG, palace, SITE_ICONS, villageW,
+    geoArt, inkIcons, iconDir, cityIcon, cityIcons, FLAG, palace, SITE_ICONS, villageW, GEO_CITY, GEO_PASS, mirrored,
     fortIcon: (f) => (!f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind),
     fortIcons,
     fortLabel: (f) => (f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`),

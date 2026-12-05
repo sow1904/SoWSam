@@ -153,14 +153,17 @@ function setup() {
   // ---------- pictures ----------
   const loader = new THREE.TextureLoader();
   const texCache = new Map();
+  // opts.mirror: the picture turned left to right (some passes, js/ui/map.js MIRRORED).
   function tex(url, opts = {}) {
-    if (!texCache.has(url)) {
+    const key = url + (opts.mirror ? "#mirror" : "");
+    if (!texCache.has(key)) {
       const t = loader.load(url, () => redraw(), undefined, () => {});
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = opts.aniso ? maxAniso : 1;
-      texCache.set(url, t);
+      if (opts.mirror) { t.wrapS = THREE.RepeatWrapping; t.repeat.x = -1; t.offset.x = 1; }
+      texCache.set(key, t);
     }
-    return texCache.get(url);
+    return texCache.get(key);
   }
   // The painting: a promise of its texture (2048 seasons, 4096 close).
   const paint = new Map();
@@ -669,9 +672,9 @@ function setup() {
   }
   // How far from a place an arrow starts or ends: clear of its building.
   function clearance(id) {
-    if (state.cities[id]) return 18 * ICON.city;
+    if (state.cities[id]) return (L().inkIcons() ? 13.5 : 18) * ICON.city;
     const f = state.forts && state.forts[id];
-    if (f) return Math.max(6, (f.kind === "pass" && f.built ? 15 : 12) * ICON.other);
+    if (f) return Math.max(6, (f.kind === "pass" && f.built ? (L().inkIcons() ? 8 : 15) : 12) * ICON.other);
     return 6;
   }
 
@@ -691,7 +694,7 @@ function setup() {
     for (const c of S.cityList(state)) {
       const icon = look.cityIcon(c), [iw, ih] = look.cityIcons()[icon];
       const tier = icon.startsWith("palace") ? 5 : S.cityTier(c);
-      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? 0.78 : 1) * ICON.city, h = (w * ih) / iw;
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * (ink ? look.GEO_CITY : 1) * ICON.city, h = (w * ih) / iw;
       const p = W(c.x, c.y);
       const sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}cities/${icon}.png`, { aniso: true })), p, w, h, 0.5, 0.4);
       sp.userData.id = c.id; sp.userData.tip = null;
@@ -717,9 +720,9 @@ function setup() {
         if (f.owner) flagOn(f.owner, p, h * 0.6, 13 * ICON.other);
       } else {
         const icon = look.fortIcon(f);
-        const big = f.kind === "pass" && f.built ? (ink ? 2 : 1.5) : 1;
+        const big = f.kind === "pass" && f.built ? (ink ? look.GEO_PASS : 1.5) : 1;
         [w, h] = look.fortIcons()[icon].map((v) => v * big * ICON.other);
-        sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png`, { aniso: true }), null, false, f.built ? 1 : 0.55), p, w, h, 0.5, 0.4);
+        sp = putSprite(pBuild.take(), spriteMat(tex(`${look.iconDir()}${icon === "port" ? "cities" : "forts"}/${icon}.png`, { aniso: true, mirror: look.mirrored(f) }), null, false, f.built ? 1 : 0.55), p, w, h, 0.5, 0.4);
         if (f.built && f.owner) flagOn(f.owner, p, h * 0.48, (h / big) * look.FLAG.size * ({ fort: 1, port: 1.5 }[f.kind] || 2));
       }
       sp.userData.id = f.id; sp.userData.tip = null;
