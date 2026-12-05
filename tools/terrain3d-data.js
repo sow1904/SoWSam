@@ -1,4 +1,4 @@
-// Heights for the 3D terrain test page (tools/terrain3d.html), laid over the
+// Heights for the 3D map (js/ui/map3d.js; also tools/terrain3d.html), laid over the
 // fourth painting (assets/map4, 2048 x 2048, drawn on plain latitude and
 // longitude: S.geoXY in js/data/map.js), so each height sits under its spot of
 // the picture.
@@ -9,7 +9,7 @@
 //   -> resources/dem/etopo2022_60s.asc
 // Each output cell is the mean of the source cells inside it.
 //
-// Writes tools/terrain3d/heights.bin: N x N little-endian int16 metres, row
+// Writes assets/terrain/heights.bin: N x N little-endian int16 metres, row
 // by row from the top of the picture (the page takes N from the file size).
 //   usage: node tools/terrain3d-data.js [N=1024]
 const fs = require("fs");
@@ -63,7 +63,7 @@ for (let j = 0; j < N; j++) {
     lo = Math.min(lo, h); hi = Math.max(hi, h);
   }
 }
-const dir = path.join(__dirname, "terrain3d");
+const dir = path.join(__dirname, "..", "assets", "terrain");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "heights.bin"), out);
-console.log(`wrote tools/terrain3d/heights.bin (${N}x${N}, ${lo} to ${hi} m) from ${path.basename(DEM)} (${W}x${R})`);
+console.log(`wrote assets/terrain/heights.bin (${N}x${N}, ${lo} to ${hi} m) from ${path.basename(DEM)} (${W}x${R})`);

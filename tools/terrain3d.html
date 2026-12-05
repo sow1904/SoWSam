@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>3D 지형 시험</title>
 <!-- A test of the map in 3D: the fourth painting (assets/map4) laid over the
-     real heights (NOAA ETOPO 2022, tools/terrain3d-data.js -> terrain3d/heights.bin).
+     real heights (NOAA ETOPO 2022, tools/terrain3d-data.js -> assets/terrain/heights.bin).
      Nothing here is part of the game yet. Open through the preview server:
      /tools/terrain3d.html -->
 <style>
@@ -107,8 +107,8 @@ scene.add(hemi, sun, sun.target);
 const toWorld = (px, py) => [px - PIC / 2, py - PIC / 2];
 
 // ---------- heights ----------
-const res = await fetch("terrain3d/heights.bin");
-if (!res.ok) throw new Error("terrain3d/heights.bin을 받지 못했습니다 (" + res.status + "). node tools/terrain3d-data.js 로 만드세요.");
+const res = await fetch("../assets/terrain/heights.bin");
+if (!res.ok) throw new Error("assets/terrain/heights.bin을 받지 못했습니다 (" + res.status + "). node tools/terrain3d-data.js 로 만드세요.");
 const buf = await res.arrayBuffer();
 step("높이");
 const H = new Int16Array(buf), N = Math.round(Math.sqrt(H.length));

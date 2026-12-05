@@ -37,16 +37,11 @@
   // zoom^(1-ICON.keep) only), so crowded places come apart when zoomed in.
   // why: the user's design; the land is true to scale and 낙양's neighbours
   // sit close together.
-  // How much of their on-screen size each kind keeps (keep 1: all of it,
-  // 0: drawn to the map's scale): names, ports and armies most; passes and
-  // forts less; castles least, so they grow as the map comes closer.
+  // Names, 거점 and armies keep most of their size on screen. Buildings
+  // (castles, forts, passes, ports) are drawn to the map's scale: they no
+  // longer change size with the zoom (the user's choice, 2026-12-05; the
+  // sizes themselves wait for the user's look at the 3D map).
   const ICON = { keep: 0.8, ref: 1, min: 0.35, max: 1.15 };
-  // At the closest zoom (3.5) forts stand about twice and ports one and a
-  // half times as large on screen as they first did (the user's choice).
-  const FORT = { keep: 0.05, min: 0.9, max: 1.15 };
-  const PASS = { keep: 0.6, min: 0.45, max: 1.15 }; // passes are drawn twice as large already
-  const PORT = { keep: 0.48, min: 0.5, max: 1.15 };
-  const CITY = { keep: 0.3, min: 0.6, max: 1 };
   UI.iconK = 1; UI.fortK = 1; UI.cityK = 1; UI.portK = 1; UI.passK = 1;
   const kOf = (zoom, I) => (UI.panorama ? 1 : Math.min(I.max, Math.max(I.min, Math.pow(ICON.ref / zoom, I.keep))));
   const iconKOf = (zoom) => kOf(zoom, ICON);
@@ -102,10 +97,10 @@
     // A new zoom: the icons are drawn again at their new scale.
     document.body.classList.toggle("panorama", UI.panorama); // the side panel and the small map step aside (css)
     const r2 = (x) => Math.round(x * 100) / 100;
-    const k = r2(iconKOf(view.zoom)), kf = r2(kOf(view.zoom, FORT)), kc = r2(kOf(view.zoom, CITY)), kp = r2(kOf(view.zoom, PORT)), ka = r2(kOf(view.zoom, PASS));
+    const k = r2(iconKOf(view.zoom));
     svg.style.setProperty("--k", k); // lines (css/style.css)
-    if (k !== UI.iconK || kf !== UI.fortK || kc !== UI.cityK || kp !== UI.portK || ka !== UI.passK) {
-      UI.iconK = k; UI.fortK = kf; UI.cityK = kc; UI.portK = kp; UI.passK = ka;
+    if (k !== UI.iconK) {
+      UI.iconK = k;
       if (state) requestAnimationFrame(() => UI.renderMap());
     }
   }
@@ -154,18 +149,44 @@
     if (state) UI.renderAll();
   };
 
+  // ---------- 3D or flat ----------
+  // The 3D map (js/ui/map3d.js, a module that sets UI.map3d once three.js and
+  // the heights have loaded) is the default; the flat SVG map below stays as
+  // a choice in 시스템 and as the fallback when 3D cannot start (no WebGL).
+  // why: the user's choice (2026-12-05).
+  const MAP3D_KEY = "sowsam.map3d";
+  UI.map3dWanted = () => { try { return localStorage.getItem(MAP3D_KEY) !== "0"; } catch (e) { return true; } };
+  UI.map3dOn = () => !!(UI.map3d && UI.map3d.ready && UI.map3dWanted());
+  UI.setMap3d = function (on) {
+    try { localStorage.setItem(MAP3D_KEY, on ? "1" : "0"); } catch (e) { /* not kept */ }
+    if (UI.panorama) { // each map comes back from 전도 감상 first
+      if (UI.map3d && UI.map3d.panorama) UI.map3d.panorama(false);
+      UI.panorama = false;
+      document.body.classList.remove("panorama");
+      for (const x of both()) x.classList.remove("panorama");
+    }
+    const mini = $("#miniNav");
+    if (mini) mini.remove();
+    const map = $("#map");
+    if (map) map.dataset.base = "";
+    if (state) UI.renderAll();
+  };
+
   // ---------- the small map in the corner ----------
   // The whole land at a glance (assets/map/mini.jpg), the cities in their
   // owners' colours, and a box for what the big map shows. A press or drag
   // on it moves the big map there. It folds away; the choice is remembered.
   const MINI_KEY = "sowsam.minimap";
   const miniOpen = () => { try { return localStorage.getItem(MINI_KEY) !== "0"; } catch (e) { return true; } };
+  // The land the big map shows: its four corners (the 3D map's view is a
+  // trapezoid, wider at the far side).
   function miniBox() {
     const box = $("#miniNav .view");
     if (!box) return;
-    box.setAttribute("x", view.x); box.setAttribute("y", view.y);
-    box.setAttribute("width", view.w); box.setAttribute("height", view.h);
+    const q = UI.map3dOn() ? UI.map3d.footprint() : [[view.x, view.y], [view.x + view.w, view.y], [view.x + view.w, view.y + view.h], [view.x, view.y + view.h]];
+    if (q) box.setAttribute("points", q.map((p) => `${Math.round(p[0])},${Math.round(p[1])}`).join(" "));
   }
+  UI.miniBox = miniBox;
   function renderMini() {
     const T = S.MAP && S.MAP.terrain;
     let el = $("#miniNav");
@@ -175,7 +196,7 @@
       el.id = "miniNav";
       el.innerHTML = `<button class="fold" title="작은 지도 접기·펴기"></button>` +
         `<svg viewBox="0 0 ${T.w} ${T.h}" preserveAspectRatio="none"><image href="${T.mini}" x="0" y="0" width="${T.w}" height="${T.h}" preserveAspectRatio="none"/>` +
-        `<g class="dots"></g><rect class="view"/></svg>`;
+        `<g class="dots"></g><polygon class="view"/></svg>`;
       $("#mapWrap").appendChild(el);
       el.querySelector(".fold").addEventListener("click", () => {
         const open = el.classList.contains("folded");
@@ -187,13 +208,14 @@
       const go = (ev) => {
         const r = pic.getBoundingClientRect();
         const x = ((ev.clientX - r.left) / r.width) * T.w, y = ((ev.clientY - r.top) / r.height) * T.h;
+        if (UI.map3dOn()) { UI.map3d.lookAt(x, y, false); return; }
         view.x = x - view.w / 2;
         view.y = y - view.h / 2;
         previewView();
       };
       pic.addEventListener("pointerdown", (ev) => { held = ev.pointerId; try { pic.setPointerCapture(ev.pointerId); } catch (e) { /* not a live pointer */ } go(ev); ev.stopPropagation(); });
       pic.addEventListener("pointermove", (ev) => { if (held === ev.pointerId) go(ev); });
-      pic.addEventListener("pointerup", (ev) => { if (held === ev.pointerId) { held = null; applyView(); } });
+      pic.addEventListener("pointerup", (ev) => { if (held === ev.pointerId) { held = null; if (!UI.map3dOn()) applyView(); } });
       foldMini(miniOpen());
     }
     UI.setHTML(el.querySelector(".dots"), S.cityList(state).map((c) =>
@@ -206,8 +228,10 @@
     el.querySelector(".fold").textContent = open ? "▾ 접기" : "▴ 작은 지도";
     $("#mapWrap").classList.toggle("has-mini", open);
   }
-  UI.applyView = applyView;
+  UI.renderMini = renderMini;
+  UI.applyView = () => { if (UI.map3dOn()) UI.map3d.resize(); else applyView(); };
   UI.centerOn = function (c) {
+    if (UI.map3dOn()) { UI.map3d.lookAt(c.x, c.y, true); return; }
     const r = mapRect();
     view.x = c.x - r.width / view.zoom / 2;
     view.y = c.y - r.height / view.zoom / 2;
@@ -260,7 +284,7 @@
       if (drag && UI.dragged) applyView();
       drag = null;
     });
-    window.addEventListener("resize", () => state && applyView());
+    window.addEventListener("resize", () => state && UI.applyView());
   };
 
   // City icons by tier (1-5), each with a ruined form; the Han capital and an
@@ -365,8 +389,31 @@
     layer.__list = list;
   }
 
+  // Province names at the centre of their cities; some where the user set
+  // them for each painting: between cities, or moved from the centre.
+  UI.provinceNames = function (state) {
+    const out = [];
+    for (const [pid, pname] of Object.entries(S.PROVINCES)) {
+      const cs = S.provinceCities(state, pid);
+      if (!cs.length) continue;
+      let x = cs.reduce((s, c) => s + c.x, 0) / cs.length, y = cs.reduce((s, c) => s + c.y, 0) / cs.length;
+      const at = geoArt() && PROV_AT4[pid];
+      if (at) {
+        const [a, b, dx, dy] = at;
+        const pts = (Array.isArray(a) ? a : [a, b]).map((id) => id && state.cities[id]).filter(Boolean);
+        if (pts.length) { x = pts.reduce((s, c) => s + c.x, 0) / pts.length; y = pts.reduce((s, c) => s + c.y, 0) / pts.length; }
+        x += dx || 0; y += dy || 0;
+      }
+      out.push({ id: pid, name: pname, x: Math.round(x), y: Math.round(y) });
+    }
+    return out;
+  };
+
   UI.SEASON_FADE_MS = 2000; // css .terrain-fade
   UI.renderMap = function () {
+    const on3d = UI.map3dOn();
+    document.body.classList.toggle("map3d", on3d);
+    if (on3d) { UI.map3d.renderMap(state); renderMini(); return; }
     const sel = UI.selected && S.place(state, UI.selected);
     const targets = new Set(sel && UI.mine(sel) ? S.attackTargets(state, sel.id).map((t) => t.id) : []);
     const M = S.MAP;
@@ -419,22 +466,7 @@
       setTimeout(done, UI.SEASON_FADE_MS + 500); // in case the transition never ends (hidden tab)
     }
     terrainDetail(); // the finer picture follows the season too
-    // Province names at the centre of their cities; some where the user set
-    // them for each painting: between cities, or moved from the centre.
-    let svg = "";
-    for (const [pid, pname] of Object.entries(S.PROVINCES)) {
-      const cs = S.provinceCities(state, pid);
-      if (!cs.length) continue;
-      let x = cs.reduce((s, c) => s + c.x, 0) / cs.length, y = cs.reduce((s, c) => s + c.y, 0) / cs.length;
-      const at = geoArt() && PROV_AT4[pid];
-      if (at) {
-        const [a, b, dx, dy] = at;
-        const pts = (Array.isArray(a) ? a : [a, b]).map((id) => id && state.cities[id]).filter(Boolean);
-        if (pts.length) { x = pts.reduce((s, c) => s + c.x, 0) / pts.length; y = pts.reduce((s, c) => s + c.y, 0) / pts.length; }
-        x += dx || 0; y += dy || 0;
-      }
-      svg += `<text class="prov" x="${Math.round(x)}" y="${Math.round(y)}">${pname}</text>`;
-    }
+    let svg = UI.provinceNames(state).map((p) => `<text class="prov" x="${p.x}" y="${p.y}">${p.name}</text>`).join("");
     UI.setHTML($("#provLayer"), svg);
     renderMini();
 
@@ -518,66 +550,28 @@
     if (f) return (f.kind === "pass" && f.built ? (inkIcons() ? 18 : 15) * UI.passK : f.kind === "port" ? 13 * UI.portK : 11 * UI.fortK);
     return 6 * UI.iconK;
   }
-  // The arrow from a place to one next to it: the road's line, its small
-  // bends taken out and drawn as one smooth curve, kept clear of both ends.
-  // A straight road gets a slight bow, so it reads as an arrow and two
-  // arrows on one line part.
+  // The arrow from a place to one next to it: a plain bow on the straight
+  // line between them, as if thrown a little into the air, kept clear of
+  // both ends. It bows to the north side of the line (the side a 3D arc
+  // rises to), so arrows from one place fan out and do not cross.
+  // why: the user's choice (2026-12-05); arrows along the road lines tangled.
+  UI.ARROW_BOW = 0.22; // the control point's lift, of the length (a parabola's top is half that)
   function neighbourArrow(a, b) {
     const A = S.place(state, a), B = S.place(state, b);
     if (!A || !B) return null;
-    const grid = S.MAP.grid && S.MAP.grid.links[S.roadKey(a, b)];
-    let pts = grid ? S.roadLine(state, a, b) : [[A.x, A.y], [B.x, B.y]];
-    const len = Math.hypot(B.x - A.x, B.y - A.y);
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
     if (len < 1) return null;
-    pts = simplify(pts, Math.max(4, len * 0.06));
-    if (pts.length === 2) {
-      const [x0, y0] = pts[0], [x1, y1] = pts[1], bow = 0.12;
-      pts = [pts[0], [(x0 + x1) / 2 - (y1 - y0) * bow, (y0 + y1) / 2 + (x1 - x0) * bow], pts[1]];
-    }
-    pts = trim(pts, clearance(a), clearance(b) + 3 * UI.iconK);
-    if (!pts) return null;
-    // Catmull-Rom through the points, as cubic Béziers.
-    const P = (i) => pts[Math.max(0, Math.min(pts.length - 1, i))];
-    let d = `M${r1(pts[0][0])},${r1(pts[0][1])}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const [p0, p1, p2, p3] = [P(i - 1), P(i), P(i + 1), P(i + 2)];
-      d += ` C${r1(p1[0] + (p2[0] - p0[0]) / 6)},${r1(p1[1] + (p2[1] - p0[1]) / 6)} ${r1(p2[0] - (p3[0] - p1[0]) / 6)},${r1(p2[1] - (p3[1] - p1[1]) / 6)} ${r1(p2[0])},${r1(p2[1])}`;
-    }
-    return d;
+    let c0 = clearance(a), c1 = clearance(b) + 3 * UI.iconK;
+    if (c0 + c1 > len * 0.7) { const f = (len * 0.7) / (c0 + c1); c0 *= f; c1 *= f; }
+    const ux = dx / len, uy = dy / len;
+    const x0 = A.x + ux * c0, y0 = A.y + uy * c0, x1 = B.x - ux * c1, y1 = B.y - uy * c1;
+    let nx = uy, ny = -ux; // a normal; the one pointing north (up the screen)
+    if (ny > 0 || (ny === 0 && nx < 0)) { nx = -nx; ny = -ny; }
+    const L = Math.hypot(x1 - x0, y1 - y0) * UI.ARROW_BOW;
+    const cx = (x0 + x1) / 2 + nx * L, cy = (y0 + y1) / 2 + ny * L;
+    return `M${r1(x0)},${r1(y0)} Q${r1(cx)},${r1(cy)} ${r1(x1)},${r1(y1)}`;
   }
   const r1 = (v) => Math.round(v * 10) / 10;
-  // Douglas-Peucker: drop the bends smaller than tol.
-  function simplify(pts, tol) {
-    if (pts.length < 3) return pts;
-    const [x0, y0] = pts[0], [x1, y1] = pts[pts.length - 1];
-    const L = Math.hypot(x1 - x0, y1 - y0) || 1;
-    let far = 0, at = 0;
-    for (let i = 1; i < pts.length - 1; i++) {
-      const d = Math.abs((x1 - x0) * (y0 - pts[i][1]) - (x0 - pts[i][0]) * (y1 - y0)) / L;
-      if (d > far) { far = d; at = i; }
-    }
-    if (far <= tol) return [pts[0], pts[pts.length - 1]];
-    return simplify(pts.slice(0, at + 1), tol).slice(0, -1).concat(simplify(pts.slice(at), tol));
-  }
-  // The line with a length cut off each end (less when the line is short).
-  function trim(pts, c0, c1) {
-    const seg = [];
-    let total = 0;
-    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); total += d; }
-    if (total < 1) return null;
-    if (c0 + c1 > total * 0.7) { const f = (total * 0.7) / (c0 + c1); c0 *= f; c1 *= f; }
-    const at = (want) => {
-      for (let i = 1; i < pts.length; i++) {
-        if (want <= seg[i - 1] || i === pts.length - 1) {
-          const g = seg[i - 1] ? Math.min(1, want / seg[i - 1]) : 0;
-          return { i, p: [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * g, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * g] };
-        }
-        want -= seg[i - 1];
-      }
-    };
-    const s = at(c0), e = at(total - c1);
-    return [s.p, ...pts.slice(s.i, e.i), e.p];
-  }
 
   // A stronghold on the map: a gatehouse for a pass, a walled square for a
   // fort. Unbuilt sites are drawn faintly.
@@ -598,6 +592,16 @@
       `</g>`;
   }
 
+  // What the 3D map (js/ui/map3d.js) draws the same way as this one.
+  UI.mapLook = {
+    geoArt, inkIcons, iconDir, cityIcon, FLAG, CITY_ICONS, CITY_ICONS4, palace,
+    fortIcon: (f) => (!f.built ? "site" : S.ruined(f) ? (inkIcons() && f.kind === "pass" ? "pass_ruin" : "fort_ruin") : f.kind),
+    fortIcons: () => (inkIcons() ? FORT_ICONS4 : FORT_ICONS),
+    fortLabel: (f) => (f.built ? `${f.name}` : f.building ? `${f.name} (공사 중)` : `${f.name} (터)`),
+    seasonPic: () => { const T = S.MAP && S.MAP.terrain; return T && T.seasons && S.seasonOf && state ? T.seasons[S.seasonOf(state.month)] : T && T.image; },
+    seasonHi: () => { const T = S.MAP && S.MAP.terrain; return T && T.hi && state ? T.hi[S.seasonOf ? S.seasonOf(state.month) : 1] : null; },
+  };
+
   UI.battleTitle = function (b) {
     const where = S.placeName(state, b.place);
     if (b.kind === "siege") return `${where} ${b.landing ? "상륙전" : "공방전"}`;
@@ -612,6 +616,7 @@
     horse: "M12 0l-19 -9l5 9l-5 9z",
   };
   UI.renderMarches = function (frac) {
+    if (UI.map3dOn()) { UI.map3d.renderMarches(state, frac); return; }
     const layer = $("#marchLayer");
     if (!layer || !state) return;
     const me = state.playerForce;

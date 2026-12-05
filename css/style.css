@@ -143,6 +143,27 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 380px minma
 #map { touch-action: none; cursor: grab; user-select: none; }
 #mapBase.moving, #map.moving { will-change: transform; }
 #map:active { cursor: grabbing; }
+/* The 3D map (js/ui/map3d.js): a WebGL picture, names over it as HTML. */
+#map3d { position: absolute; inset: 0; display: none; overflow: hidden; cursor: grab; user-select: none; }
+body.map3d #map3d { display: block; }
+body.map3d #map, body.map3d #mapBase { display: none; }
+#map3d:active { cursor: grabbing; }
+#map3d canvas { display: block; }
+#map3d .m3-labels { position: absolute; inset: 0; pointer-events: none; }
+.m3-label { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: auto; cursor: pointer; translate: -50% 0;
+  font-weight: 700; color: #fff8e6; text-shadow: 0 0 3px #1d1a16, 0 0 3px #1d1a16, 0 0 2px #1d1a16; line-height: 1; will-change: transform; }
+.m3-label > * { pointer-events: none; }
+.m3-label.city { font-size: 12px; translate: -50% 1px; }
+.m3-label.fort { font-size: 11px; translate: -50% 1px; }
+.m3-label.fort.site { opacity: 0.7; }
+.m3-label.mine { color: #ffd27a; }
+.m3-label.sel { color: #ffe9a8; text-shadow: 0 0 3px #000, 0 0 6px #7a5a10, 0 0 2px #000; }
+.m3-label.troops { font-size: 10px; font-weight: 800; color: #fbf1d0; translate: -50% 7px; pointer-events: none; text-shadow: 0 0 2px #15161f, 0 0 2px #15161f, 0 0 1px #15161f; }
+#map3d .m3-tip { position: absolute; left: 0; top: 0; padding: 3px 8px; font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2;
+  background: rgba(31, 25, 18, 0.95); color: var(--ink); border: 1px solid #6a5433; border-radius: 3px; }
+#map3d .m3-tip.hidden { display: none; }
+body.panorama #map3d .m3-labels { display: none; }
+body.panorama #map3d { cursor: default; }
 #panel {
   grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
   background: var(--panel); border-right: 1px solid #000; box-shadow: inset -1px 0 0 #6a5433, inset -3px 0 0 var(--panel), inset -4px 0 0 #3d3020;
