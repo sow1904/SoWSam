@@ -20,7 +20,6 @@
 // into the wilds.
 (function (S) {
   const clamp = S.clamp;
-  const fail = (msg) => ({ ok: false, msg });
   const SU = S.SURRENDER = {
     urge: { ratio: 3, cities: 2, wait: 12, rel: -5 }, // strength ratio and city ratio to urge; months between; a refusal sours them
     submit: { ratio: 1.5, aiRatio: 2.5, wait: 6 }, // to whom one may submit; a computer lord only to one this much stronger

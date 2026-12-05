@@ -20,7 +20,7 @@
 // seat of the city's corps, each corps has its own main army, war and
 // campaign, and an invader is met by the corps whose land he enters.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const W = S.WAR = {
     // The garrison a computer city keeps (S.garrisonNeed): an inner city only
     // keeps order (base + people x pop, more where order is low); a border city
@@ -238,7 +238,7 @@
     const me = p.owner;
     const k = S.cityCorps(state, p);
     const best = new Map();
-    for (const [cid, days] of Object.entries(S.reachable(state, from, "army")).concat([[from, 0]])) {
+    for (const [cid] of Object.entries(S.reachable(state, from, "army")).concat([[from, 0]])) {
       if (!state.cities[cid] || S.cityCorps(state, state.cities[cid]) !== k) continue; // the corps' own front
       const lead = cid === from ? null : S.route(state, from, cid, "army");
       for (const t of nearTargets(state, cid)) {

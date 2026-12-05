@@ -15,7 +15,7 @@
 // why: the families' resistance is what made 둔전 costly in practice; 조조
 // pushed it through, the 강동 lords could not.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const U = S.UNREST = {
     floor: 45, // pushed down this far without rising, the families accept it
     chance: 1.2, // % a month per point taken

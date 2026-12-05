@@ -17,7 +17,7 @@
 // o.feel[force] is what he holds for or against a force: a grudge for a
 // friend put to death, thanks for one set free.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const B = S.BOND = {
     start: 30, steadfast: 50, fickle: 15, kin: 80, // bond when the game begins
     join: 20, captive: 10, // bond of one newly recruited: from the wilds, from captivity

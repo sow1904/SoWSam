@@ -12,7 +12,7 @@
 // no other command.
 (function (S) {
   const fail = (msg) => ({ ok: false, msg });
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
 
   S.DIPLO = {

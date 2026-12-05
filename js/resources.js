@@ -67,7 +67,6 @@
   };
   S.landHas = (kind, c) => { const l = S.LAND[kind]; return !!l && !!c && (l.cities ? l.cities.includes(c.id) : l.has(c)); };
   S.holdsLand = (state, fid, kind) => !!fid && S.citiesOf(state, fid).some((c) => S.landHas(kind, c));
-  S.landsHere = (c) => Object.keys(S.LAND).filter((k) => S.landHas(k, c));
   // Storehouses hold about two years of output, at least a modest stock.
   S.resCap = (c, k) => Math.max(10000, Math.round(BASE[k](c) * Math.max(1, S.regionMul(c, k)) * 24));
 
