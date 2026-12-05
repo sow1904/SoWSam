@@ -3,13 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>격자 보정 도구</title>
+<title>지도·격자 편집기</title>
 <!--
-  Grid fix editor for the terrain grid (C안). Serve the repo root over http
-  (python -m http.server 8765) and open /tools/grid-editor.html.
+  The map and grid editor (지도·격자 편집기): one place for each city,
+  stronghold, port and 거점. Serve the repo root over http (SoWSam.bat, or
+  python tools/serve.py 8765) and open /tools/grid-editor.html.
   It reads js/data/grid.js (the terrain, made by tools/mapgen.js --geo --grid)
   and js/data/grid-fix.js (the hand fixes), finds the roads live with
   js/gridroads.js, and saves the fixes back as the whole grid-fix.js.
+  A place's grid cell is where the game draws it on 4안 and 5안 (S.placeXY),
+  so the paintings can be laid under the grid to place things by eye. It
+  took over from tools/map-editor.html, whose hand-set drawing places
+  (OLD_POS below) can be shown for comparison.
 -->
 <style>
   :root {
@@ -60,6 +65,12 @@
   details summary { cursor: pointer; font-weight: bold; margin: 14px 0 6px; }
   .foot { border-top: 1px solid var(--line); padding: 8px 12px; display: flex; gap: 6px; align-items: center; }
   .foot .st { flex: 1; color: var(--muted); font-size: 12px; }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  #artBox { background: var(--chip); border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
+  li.up .why { color: #b5452f; } li.down .why { color: #2a7a3a; }
 </style>
 </head>
 <body>
@@ -71,7 +82,7 @@
     <div id="busy"></div>
   </div>
   <aside>
-    <h1>격자 보정 도구</h1>
+    <h1>지도·격자 편집기</h1>
     <div class="scroll">
       <div class="row tools" id="tools">
         <button data-tool="view">보기 <kbd>V</kbd></button>
@@ -103,13 +114,30 @@
         <span><i class="sw" style="background:var(--forced)"></i>강제로 이음</span>
         <span><i class="sw" style="background:var(--cut)"></i>끊음</span>
       </div>
-      <div class="row" style="margin-top:8px">수묵 지도 겹치기
-        <select id="artSkin" style="font:inherit">
-          <option value="">끄기</option><option value="spring">봄</option><option value="summer">여름</option><option value="autumn">가을</option><option value="winter">겨울</option>
-        </select>
-        <input type="range" id="artAlpha" min="10" max="100" step="5" value="60" style="width:90px" title="그림 진하기">
-        <span class="hint" style="margin:0" id="artAlphaVal"></span>
+      <div id="artBox">
+        <div class="row"><b>지도 미리보기</b> <kbd>T</kbd>
+          <span class="seg" id="artSeg"><button data-art="">끄기</button><button data-art="4">4안 수묵</button><button data-art="5">5안 고전</button></span>
+        </div>
+        <div class="row" style="margin-top:5px">
+          <select id="artSkin" style="font:inherit">
+            <option value="spring">봄</option><option value="summer" selected>여름</option><option value="autumn">가을</option><option value="winter">겨울</option>
+          </select>
+          진하기 <input type="range" id="artAlpha" min="10" max="100" step="5" value="100" style="width:80px" title="그림 진하기">
+          <span class="hint" style="margin:0" id="artAlphaVal"></span>
+        </div>
+        <div class="row" style="margin-top:5px">
+          <label><input type="checkbox" id="artIcons" checked> 건축물 그림</label>
+          <label><input type="checkbox" id="artCells"> 그림 위에 지형 칸 비치기</label>
+        </div>
+        <div class="row" style="margin-top:3px">
+          <label title="예전 지도 편집기에서 손으로 옮겨 두었던 그림 위 위치"><input type="checkbox" id="oldPos"> 옛 지도 편집기 위치 보기</label>
+        </div>
+        <p class="hint">장소가 놓인 칸이 곧 게임 지도(4안·5안 공통)에 그려지는 자리입니다. 장소 옮기기(M)로 칸을 바꾸면 지도 위 위치도 같이 바뀝니다.</p>
       </div>
+
+      <h2>저장본과 달라진 길 <span class="n" id="nDiff"></span></h2>
+      <p class="hint">장소를 옮기거나 칸을 칠하면 길과 거리(행군 일수)가 바뀔 수 있습니다. 저장된 grid-fix.js 와 비교한 목록입니다.</p>
+      <ul id="listDiff"></ul>
 
       <h2>손 길에만 있음 <span class="n" id="nHand"></span></h2>
       <p class="hint">지금 노드 지도에는 있는데 격자에서 안 나온 길. 경유지가 맞으면 그대로 두고, 길이 따로 있어야 하면 [잇기].</p>
@@ -124,6 +152,7 @@
         <h2>강제로 이은 길 <span class="n" id="nAdd"></span></h2><ul id="listAdd"></ul>
         <h2>끊은 길 <span class="n" id="nBlock"></span></h2><ul id="listBlock"></ul>
         <h2>옮긴 장소 <span class="n" id="nAt"></span></h2><ul id="listAt"></ul>
+        <p class="hint">항구는 길을 만들지 않으므로 옮겨도 그림 위 위치만 바뀝니다 (배 거리는 실제 위경도로 잽니다).</p>
         <h2>소속을 정한 곳 <span class="n" id="nCountry"></span></h2><ul id="listCountry"></ul>
         <h2>새 거점 <span class="n" id="nPlaces"></span> <button class="small" id="newPlace">+ 거점 추가</button></h2><ul id="listPlaces"></ul>
         <h2>칠한 칸 <span class="n" id="nCells"></span> <button class="small" id="clearCells">모두 지우기</button></h2>
@@ -136,6 +165,8 @@
           · 칸 비용은 평지 한 칸(10km 평탄한 길)을 1로 봅니다. 산 칸이 8이면 평지 8칸만큼 걸립니다.<br>
           · 막힘 칸은 지나갈 수 없습니다. 나루는 황하·장강 칸을 건널 수 있게 엽니다.<br>
           · 길은 두 장소의 가장 싼 경로가 다른 장소 곁(1칸)을 지나지 않고, 다른 장소를 거치는 길보다 20% 넘게 쌀 때만 생깁니다.<br>
+          · 장소의 칸이 곧 게임 지도(4안 수묵·5안 고전, 둘 다 같은 위치)에 그려지는 자리입니다. 지도 미리보기를 켜고 그림을 보며 옮기세요. T로 미리보기를 켜고 끕니다.<br>
+          · 성·관문·요새·거점을 옮기면 그 칸에서 길을 다시 찾으므로 거리가 바뀔 수 있습니다. [저장본과 달라진 길]에서 확인하세요. 항구(파란 점)는 옮겨도 거리와 상관없습니다.<br>
           · 고친 내용은 브라우저에 자동으로 남지만, 게임에 들어가려면 [저장]으로 js/data/grid-fix.js 에 써야 합니다.<br>
           · Ctrl+Z 되돌리기, Ctrl+Y 다시하기, Ctrl+S 저장, Esc 선택 취소.
         </p>
@@ -173,8 +204,25 @@
   const undoStack = [], redoStack = [];
   const key = S.gridKey;
 
+  // Where tools/map-editor.html had places drawn on 4안·5안 (pixels of the
+  // 2048 painting) before the grid cell became the one place: for comparison.
+  const OLD_POS = {
+      henei: [1071, 620], hedong: [935, 627], dongjun: [1216, 595], taishan: [1330, 570], weijun: [1141, 560],
+      julu: [1180, 473], bohai: [1331, 417], lelang: [1844, 318], pengcheng: [1340, 668], guangling: [1482, 796],
+      donghai: [1428, 653], qiguo: [1397, 481], beihai: [1446, 535], donglai: [1542, 475], youfufeng: [729, 666],
+      jiuquan: [171, 266], zhangye: [319, 328], nanyang: [1025, 772], xinye: [1033, 834], xiangyang: [1001, 864],
+      nanjun: [1024, 979], changsha: [1069, 1136], wuchang: [1165, 995], hulao: [1077, 661], hangu: [979, 662],
+      tongguan: [883, 680], chencang: [701, 690], hefei: [1318, 877], wuzhang: [733, 699], luogu: [762, 709],
+      wulin: [1093, 1013], chanling: [1022, 1028], baqiu: [1068, 1065], shiyang: [1139, 961], chaisang: [1242, 1030],
+      chibi: [1119, 1007], wankou: [1306, 973], ruxu: [1371, 915], niuzhu: [1396, 890], guabu: [1433, 847],
+      louxian: [1562, 883], shangyu: [1576, 992], changyang: [1559, 439], liekou: [1805, 381],
+    
+  };
+
   // ---------- computed ----------
   let g, res, hand, places, byId, nameOf, base, baseCtx, country, autoCountry;
+  let ports = [], portById = {}; // ports: drawn on a cell, but no grid place (they reach other ports by water)
+  let baseEdges = null; // the roads of the saved grid-fix.js: key -> km
   const KINDS = [
     ["plain", "평지 ×1", "#f0ebdc"], ["hill", "구릉 ×2", "#d6c4a0"], ["trail", "산길 ×3", "#bda584"], ["rough", "험지 ×4", "#a0805c"], ["mountain", "산 ×8", "#544030"],
     ["wall", "막힘", "#1d1b19"], ["ford", "나루", "#fad228"], ["erase", "원래대로", "#ffffff"],
@@ -191,7 +239,13 @@
     res = S.gridRoads(g, places, fix, { log: () => {} });
     hand = S.gridHandRoads(M, SITES);
     byId = Object.fromEntries(res.placed.map((n) => [n.id, n]));
-    nameOf = Object.fromEntries(places.map((n) => [n.id, n.name]));
+    ports = Object.entries(SITES).filter(([, f]) => f[1] === "port").map(([id, f]) => {
+      const at = fix.at[id], [c, r] = at || g.llCell(f[5], f[6]);
+      return { id, name: f[0], kind: "port", city: f[2], lat: f[5], lon: f[6], c, r, fixedAt: at || null };
+    });
+    portById = Object.fromEntries(ports.map((n) => [n.id, n]));
+    nameOf = Object.fromEntries(places.concat(ports).map((n) => [n.id, n.name]));
+    if (!baseEdges) baseEdges = edgeKm(serialize(fix) === fileText ? fix : S.GRID_FIX || {});
     // the city each place belongs to, as the game works it out (js/gridgame.js)
     const w = [...res.edges.values()].map((e) => [e.a, e.b, e.km * S.gridRough(e.cost * g.km / Math.max(1, e.km))]);
     autoCountry = S.gridCountries(Object.keys(M.cities), w, {});
@@ -201,6 +255,13 @@
     renderPanel();
     draw();
     $("busy").textContent = `길 ${res.edges.size}개 · ${Math.round(performance.now() - t)}ms`;
+  }
+
+  // The roads the game would have with fixes f: key -> km.
+  function edgeKm(f) {
+    if (f === fix) return new Map([...res.edges].map(([k, e]) => [k, e.km]));
+    const g0 = S.gridOpen(S.GRID, f), r0 = S.gridRoads(g0, S.gridPlaces(M, SITES, f), f, { log: () => {} });
+    return new Map([...r0.edges].map(([k, e]) => [k, e.km]));
   }
 
   // ---------- the terrain picture: one pixel per cell ----------
@@ -254,38 +315,112 @@
   const toCell = (mx, my) => [(mx - view.x) / view.s, (my - view.y) / view.s];
   const mouse = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
-  // ---------- the 수묵 painting under the roads ----------
-  // The fourth painting (assets/map4, 2048 x 2048) is drawn on plain latitude
-  // and longitude, as the grid: S.geoXY gives where a cell's centre falls on
-  // it. Two far cells fix the scale (geoXY rounds to whole pixels).
-  const ART_KEY = "sowsam-grid-editor-art";
-  const art = { img: null, skin: "", alpha: 0.6 };
+  // ---------- the paintings under the roads (지도 미리보기) ----------
+  // 4안 (assets/map4) and 5안 (assets/map5), 2048 x 2048, are drawn on plain
+  // latitude and longitude, as the grid: S.geoXY gives where a cell's centre
+  // falls on them, and a place is drawn in the game at its cell's centre.
+  // Two far cells fix the scale (geoXY rounds to whole pixels). Close in,
+  // the 4096 pictures are used.
+  const ART_KEY = "sowsam-grid-editor-art2";
+  const art = { n: "", last: "4", skin: "summer", alpha: 1, cells: false, old: false, icons: true, img: null, hiImg: null, src: "", hiSrc: "" };
+  let cellPxArt = 1; // painting pixels per cell
   function artPlace() {
     const [x0, y0] = S.geoXY(...g.cellLL(0, 0)), [x1, y1] = S.geoXY(...g.cellLL(g.cols - 1, g.rows - 1));
-    const dx = (x1 - x0) / (g.cols - 1), dy = (y1 - y0) / (g.rows - 1); // painting pixels per cell
+    const dx = (x1 - x0) / (g.cols - 1), dy = (y1 - y0) / (g.rows - 1);
+    cellPxArt = dx;
     return { u0: 0.5 - x0 / dx, v0: 0.5 - y0 / dy, w: 2048 / dx, h: 2048 / dy };
   }
-  function setArt(skin, alpha) {
-    art.alpha = alpha;
-    $("artAlphaVal").textContent = Math.round(alpha * 100) + "%";
-    if (skin !== art.skin) {
-      art.skin = skin;
-      art.img = null;
-      if (skin) { const im = new Image(); im.onload = () => { if (art.skin === skin) draw(); }; im.src = `../assets/map4/terrain_${skin}.jpg`; art.img = im; }
-    }
-    try { localStorage.setItem(ART_KEY, JSON.stringify({ skin, alpha })); } catch (e) { /* private window: not kept */ }
+  const SEASONS = ["spring", "summer", "autumn", "winter"];
+  function loadImg(src, cb) { const im = new Image(); im.onload = () => { cb(); draw(); }; im.src = src; return im; }
+  function setArt(opts) {
+    Object.assign(art, opts);
+    if (art.n) art.last = art.n;
+    $("artAlphaVal").textContent = Math.round(art.alpha * 100) + "%";
+    for (const b of document.querySelectorAll("#artSeg button")) b.classList.toggle("on", b.dataset.art === art.n);
+    const info = art.n && S.artInfo(+art.n), k = SEASONS.indexOf(art.skin);
+    const src = info ? "../" + info.seasons[k] : "", hiSrc = info && info.hi ? "../" + info.hi[k] : "";
+    if (src !== art.src) { art.src = src; art.img = src ? loadImg(src, () => {}) : null; }
+    if (hiSrc !== art.hiSrc) { art.hiSrc = hiSrc; art.hiImg = null; } // loaded once zoomed in close
+    try { localStorage.setItem(ART_KEY, JSON.stringify({ n: art.n, last: art.last, skin: art.skin, alpha: art.alpha, cells: art.cells, old: art.old, icons: art.icons })); } catch (e) { /* private window: not kept */ }
     draw();
   }
+  const toggleArt = () => setArt({ n: art.n ? "" : art.last || "4" });
   {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(ART_KEY) || "null"); } catch (e) { saved = null; }
-    if (saved) { $("artSkin").value = saved.skin || ""; $("artAlpha").value = Math.round((saved.alpha || 0.6) * 100); }
-    const apply = () => setArt($("artSkin").value, +$("artAlpha").value / 100);
-    $("artSkin").addEventListener("change", apply);
-    $("artAlpha").addEventListener("input", apply);
-    art.alpha = +$("artAlpha").value / 100;
-    $("artAlphaVal").textContent = $("artAlpha").value + "%";
-    if ($("artSkin").value) queueMicrotask(apply);
+    if (saved) Object.assign(art, { n: saved.n || "", last: saved.last || "4", skin: SEASONS.includes(saved.skin) ? saved.skin : "summer", alpha: saved.alpha || 1, cells: !!saved.cells, old: !!saved.old, icons: saved.icons !== false });
+    $("artSkin").value = art.skin; $("artAlpha").value = Math.round(art.alpha * 100);
+    $("artCells").checked = art.cells; $("oldPos").checked = art.old; $("artIcons").checked = art.icons;
+    $("artIcons").addEventListener("change", () => setArt({ icons: $("artIcons").checked }));
+    for (const b of document.querySelectorAll("#artSeg button")) b.onclick = () => setArt({ n: b.dataset.art });
+    $("artSkin").addEventListener("change", () => setArt({ skin: $("artSkin").value }));
+    $("artAlpha").addEventListener("input", () => setArt({ alpha: +$("artAlpha").value / 100 }));
+    $("artCells").addEventListener("change", () => setArt({ cells: $("artCells").checked }));
+    $("oldPos").addEventListener("change", () => setArt({ old: $("oldPos").checked }));
+    $("artAlphaVal").textContent = Math.round(art.alpha * 100) + "%";
+    queueMicrotask(() => setArt({}));
+  }
+  // The picture to draw at this zoom: the 4096 once a cell is wider on the
+  // screen than in the 2048 picture.
+  function artImage() {
+    if (!art.img) return null;
+    if (art.hiSrc && view.s > cellPxArt * 1.2) {
+      if (!art.hiImg) art.hiImg = loadImg(art.hiSrc, () => {});
+      if (art.hiImg.complete && art.hiImg.naturalWidth) return art.hiImg;
+    }
+    return art.img.complete && art.img.naturalWidth ? art.img : null;
+  }
+
+  // ---------- the buildings of 4안 and 5안, as the game draws them (js/ui/map.js) ----------
+  // Sizes in painting pixels at the game's usual scale: a castle of its size
+  // (the Han capital as the palace), a stronghold of its kind (a site not yet
+  // built as its ground), a port, and a village on a 거점.
+  const CITY_GEO = {
+    4: { c1: [208, 163], c2: [211, 166], c3: [216, 184], c4: [217, 192], c5: [216, 199], palace: [222, 195] },
+    5: { c1: [216, 144], c2: [216, 145], c3: [213, 156], c4: [213, 138], c5: [216, 144], palace: [216, 145] },
+  };
+  const FORT_GEO = {
+    4: { pass: [20.3, 19], fort: [24, 19.9], port: [28, 27.2], site: [24.9, 19.6] },
+    5: { pass: [20.9, 15.8], fort: [24, 17.5], port: [28, 16.4], site: [24.5, 16.7] },
+  };
+  const VILLAGE = { 4: 0.756, 5: 0.63 }; // height for a width of 1
+  const GEO_CITY = 0.78 * 0.75, VILLAGE_W = 215 * 0.4 * (0.9 + 3 * 0.04) * 0.72 * 0.78 * (2 / 5);
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const iconCache = {};
+  function iconImg(src) {
+    let im = iconCache[src];
+    if (!im) { im = iconCache[src] = new Image(); im.onload = () => draw(); im.src = src; }
+    return im.complete && im.naturalWidth ? im : null;
+  }
+  // [picture, width, height (painting pixels), mirrored] for a place.
+  function buildingOf(n) {
+    const a = art.n, dir = `../assets/map${a}/icons/`;
+    if (n.kind === "city") {
+      const c = M.cities[n.id], icon = n.id === "henan" ? "palace" : `c${Math.min(5, Math.max(1, c[5]))}`;
+      const tier = icon === "palace" ? 5 : c[5], [iw, ih] = CITY_GEO[a][icon];
+      const w = iw * 0.4 * (0.9 + tier * 0.04) * 0.72 * GEO_CITY;
+      return [dir + `cities/${icon}.png`, w, w * ih / iw, false];
+    }
+    if (n.kind === "port") { const [w, h] = FORT_GEO[a].port; return [dir + "cities/port.png", w, h, false]; }
+    const site = SITES[n.id];
+    if (n.extra && n.kind === "site") return [dir + "sites/village.png", VILLAGE_W, VILLAGE_W * VILLAGE[a], false];
+    const built = site ? !!site[7] : true, kind = n.kind === "pass" ? "pass" : "fort";
+    const icon = built && n.kind !== "way" ? kind : "site", [w, h] = FORT_GEO[a][icon];
+    return [dir + `forts/${icon}.png`, w, h, icon === "pass" && MIRRORED.has(n.id)];
+  }
+  // Draw a place's building about its cell's centre; false if not shown.
+  function drawBuilding(n) {
+    if (!art.n || !art.icons) return false;
+    if (cellPxArt === 1) artPlace();
+    const [src, w0, h0, flip] = buildingOf(n), im = iconImg(src);
+    if (!im) return false;
+    const w = w0 / cellPxArt, h = h0 / cellPxArt, x = n.c + 0.5, y = n.r + 0.5;
+    ctx.imageSmoothingEnabled = true;
+    if (flip) { ctx.save(); ctx.translate(2 * x, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(im, x - w / 2, y - h * 0.6, w, h);
+    if (flip) ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    return true;
   }
 
   const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -297,14 +432,16 @@
     ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(base, 0, 0);
-    // the 수묵 painting (assets/map4) over the cells, when chosen
-    if (art.img && art.img.complete && art.img.naturalWidth) {
+    // the painting (4안 or 5안) over the cells, when chosen
+    const pic = art.n && artImage();
+    if (pic) {
       const a = artPlace();
       ctx.imageSmoothingEnabled = true;
       ctx.globalAlpha = art.alpha;
-      ctx.drawImage(art.img, a.u0, a.v0, a.w, a.h);
+      ctx.drawImage(pic, a.u0, a.v0, a.w, a.h);
       ctx.globalAlpha = 1;
       ctx.imageSmoothingEnabled = false;
+      if (art.cells) { ctx.globalAlpha = 0.3; ctx.drawImage(base, 0, 0); ctx.globalAlpha = 1; }
     }
     const px = 1 / view.s; // one screen pixel in cell units
     // painted cells
@@ -327,13 +464,39 @@
       if (e) { ctx.lineWidth = 6 * px; ctx.strokeStyle = "rgba(255,170,0,.55)"; path(e.cells); }
     }
     if (sel && sel.type === "hand") { const [a, b] = sel.key.split("|").map((x) => byId[x]); if (a && b) { ctx.lineWidth = 6 * px; ctx.strokeStyle = "rgba(255,170,0,.55)"; ctx.beginPath(); ctx.moveTo(a.c + 0.5, a.r + 0.5); ctx.lineTo(b.c + 0.5, b.r + 0.5); ctx.stroke(); } }
-    // places
     const m = Math.max(1, 7 * px);
+    // where the old map editor had places drawn, for comparison
+    if (art.old) {
+      if (!art.n) artPlace();
+      ctx.lineWidth = 1.2 * px; ctx.setLineDash([3 * px, 2 * px]);
+      for (const [id, [x, y]] of Object.entries(OLD_POS)) {
+        const n = byId[id] || portById[id];
+        if (!n) continue;
+        const ox = x / cellPxArt, oy = y / cellPxArt;
+        ctx.strokeStyle = "rgba(200,0,120,.85)";
+        ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(n.c + 0.5, n.r + 0.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(ox, oy, m * 0.45, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+    // ports: a land road to their city (the waters between ports are not drawn)
+    ctx.setLineDash([3 * px, 2 * px]); ctx.lineWidth = 1.5 * px; ctx.strokeStyle = "#2f7fd0";
+    for (const p of ports) { const C = byId[p.city]; if (C) { ctx.beginPath(); ctx.moveTo(C.c + 0.5, C.r + 0.5); ctx.lineTo(p.c + 0.5, p.r + 0.5); ctx.stroke(); } }
+    ctx.setLineDash([]);
+    for (const p of ports) {
+      const x = p.c + 0.5, y = p.r + 0.5;
+      const pic = drawBuilding(p), d = pic ? 0.22 : 0.45; // with the picture, only a small dot on the cell's centre
+      ctx.fillStyle = "#4aa3ff"; ctx.strokeStyle = p.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (p.fixedAt ? 2 : 1.2) * px;
+      ctx.beginPath(); ctx.arc(x, y, m * d, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (sel && sel.type === "place" && sel.id === p.id) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
+    }
+    // places
     for (const n of res.placed) {
       const x = n.c + 0.5, y = n.r + 0.5;
       ctx.fillStyle = n.extra ? "#ff00c8" : n.kind === "city" ? "#fff" : n.kind === "way" ? "#b6e3a8" : "#3cc85a";
       ctx.strokeStyle = n.fixedAt ? "#e07b00" : "#000"; ctx.lineWidth = (n.fixedAt ? 2.5 : 1.2) * px;
-      if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
+      if (drawBuilding(n)) { ctx.beginPath(); ctx.arc(x, y, m * 0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } // the picture, and a dot on the cell's centre
+      else if (n.kind === "city") ctx.fillRect(x - m / 2, y - m / 2, m, m), ctx.strokeRect(x - m / 2, y - m / 2, m, m);
       else if (n.kind === "site") { ctx.beginPath(); ctx.arc(x, y, m * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       else { ctx.beginPath(); ctx.moveTo(x, y - m * 0.6); ctx.lineTo(x + m * 0.6, y); ctx.lineTo(x, y + m * 0.6); ctx.lineTo(x - m * 0.6, y); ctx.closePath(); ctx.fill(); ctx.stroke(); }
       if ((pendingA && pendingA === n.id) || (sel && sel.type === "place" && sel.id === n.id)) { ctx.strokeStyle = "#e07b00"; ctx.lineWidth = 3 * px; ctx.strokeRect(x - m, y - m, 2 * m, 2 * m); }
@@ -351,7 +514,7 @@
     if (view.s >= 2.2) {
       ctx.font = `${view.s >= 5 ? 13 : 11}px "Malgun Gothic", sans-serif`; ctx.textBaseline = "middle";
       ctx.lineWidth = 3; ctx.strokeStyle = "rgba(255,253,248,.9)"; ctx.fillStyle = "#2a2723";
-      for (const n of res.placed) {
+      for (const n of res.placed.concat(ports)) {
         if (n.kind !== "city" && view.s < 3.5) continue;
         const sx = view.x + (n.c + 0.5) * view.s + 7, sy = view.y + (n.r + 0.5) * view.s;
         ctx.strokeText(n.name, sx, sy); ctx.fillText(n.name, sx, sy);
@@ -374,7 +537,7 @@
   // ---------- picking ----------
   function placeAt(cx, cy) {
     let best = null, bd = Math.max(1.2, 9 / view.s);
-    for (const n of res.placed) { const d = Math.hypot(n.c + 0.5 - cx, n.r + 0.5 - cy); if (d < bd) { bd = d; best = n; } }
+    for (const n of res.placed.concat(tool === "move" || tool === "view" ? ports : [])) { const d = Math.hypot(n.c + 0.5 - cx, n.r + 0.5 - cy); if (d < bd) { bd = d; best = n; } }
     return best;
   }
   function segDist(px_, py, ax, ay, bx, by) {
@@ -522,8 +685,16 @@
     if (painting) { painting = false; if (paintedThisStroke) afterChange(); else undoStack.pop(); return; }
     if (dragPlace) {
       const { id, to } = dragPlace; dragPlace = null;
-      const n = byId[id];
-      if (to && g.cost[g.idx(to[0], to[1])] === 255) { alert("지나갈 수 없는 칸(강·바다·막힘)에는 놓을 수 없습니다."); draw(); }
+      const n = byId[id] || portById[id];
+      if (n && n.kind === "port") {
+        // a port may stand on the water's edge, even on a river cell: it only says where it is drawn
+        if (to && (to[0] !== n.c || to[1] !== n.r)) change(() => {
+          const t = g.llCell(n.lat, n.lon);
+          if (to[0] === t[0] && to[1] === t[1]) delete fix.at[id]; else fix.at[id] = to;
+        });
+        else draw();
+      }
+      else if (to && g.cost[g.idx(to[0], to[1])] === 255) { alert("지나갈 수 없는 칸(강·바다·막힘)에는 놓을 수 없습니다."); draw(); }
       else if (to && res.placed.some((p) => p.id !== id && p.c === to[0] && p.r === to[1])) { alert("다른 장소가 있는 칸입니다."); draw(); }
       else if (to && n && (to[0] !== n.c || to[1] !== n.r)) change(() => {
         // a new place keeps its own latitude and longitude; a game place is moved by `at`
@@ -550,6 +721,7 @@
     if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); return; }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === " ") { spaceDown = true; e.preventDefault(); return; }
+    if (e.key.toLowerCase() === "t") { toggleArt(); return; }
     const t = { v: "view", b: "paint", a: "add", x: "block", m: "move", p: "site", r: "measure" }[e.key.toLowerCase()];
     if (t) setTool(t);
     if (e.key === "[") setBrush(1);
@@ -567,7 +739,7 @@
     paint: "왼쪽 버튼으로 칸을 칠합니다. 칠한 칸은 주황 테두리. [원래대로]로 칠한 것을 지웁니다.",
     add: "장소 둘을 차례로 누르면 그 사이에 길을 강제로 잇습니다. 이미 이은 길이면 풀립니다.",
     block: "길을 누르면 끊습니다. 끊은 길(회색 점선)이나 강제로 이은 길(보라)을 누르면 풀립니다.",
-    move: "장소를 끌어 다른 칸에 놓습니다. 강의 맞은편 기슭에 잘못 놓인 성 등을 바로잡을 때 씁니다.",
+    move: "장소를 끌어 다른 칸에 놓습니다. 놓은 칸이 게임 지도에 그려지는 자리이고, 길도 그 칸에서 이어집니다. 지도 미리보기(T)를 켜고 그림을 보며 옮기세요. 항구(파란 점)는 그림 위 자리만 바뀝니다.",
     measure: "두 곳(장소나 아무 칸)을 차례로 누르면 길을 만들지 않고 가장 싼 경로와 비용을 보여 줍니다. 칠하면서 다시 재려면 [다시 재기].",
     site: "빈 칸을 누르면 그 자리에 새 거점(요충지·성읍·요새 등)을 만듭니다. 위 [선택] 칸에서 이름과 종류를 적고 Enter. 만든 거점을 누르면 이름을 고치거나 지울 수 있습니다.",
   };
@@ -637,7 +809,7 @@
     }
     sel = { type, key: k }; showInfo(); draw();
   }
-  function focusPlace(id) { const n = byId[id]; if (n) fitTo(n.c - 25, n.r - 25, n.c + 25, n.r + 25); sel = { type: "place", id }; showInfo(); draw(); }
+  function focusPlace(id) { const n = byId[id] || portById[id]; if (n) fitTo(n.c - 25, n.r - 25, n.c + 25, n.r + 25); sel = { type: "place", id }; showInfo(); draw(); }
   function whyText(k) {
     const d = res.dropped.get(k);
     if (!d) return "예산(1200km) 밖";
@@ -666,6 +838,13 @@
     fill("listCountry", "nCountry", Object.entries(fix.country).map(([id, c]) => li(`${nm(id)} → ${nm(c)}`, `자동이면 ${nm(autoCountry[id]) || "없음"}`, [["자동으로", () => change(() => { delete fix.country[id]; })]], () => focusPlace(id))));
     fill("listPlaces", "nPlaces", fix.places.map(([id, name, lat, lon, kindV]) => li(`${name}`, `${PLACE_KINDS[kindV] || kindV || "요새"} · ${id}`, [["지우기", () => removePlace(id, name)]], () => focusPlace(id))));
     $("nCells").textContent = fix.cells.length;
+    // roads changed from the saved file
+    const diff = [];
+    for (const [k, e] of res.edges) { const was = baseEdges.get(k); if (was === undefined) diff.push([k, `새 길 ${e.km}km`, "up", e.km]); else if (was !== e.km) diff.push([k, `${was} → ${e.km}km`, e.km > was ? "up" : "down", Math.abs(e.km - was)]); }
+    for (const [k, km] of baseEdges) if (!res.edges.has(k)) diff.push([k, `없어짐 (${km}km)`, "down", km]);
+    diff.sort((x, y) => y[3] - x[3]);
+    fill("listDiff", "nDiff", diff.map(([k, why, cls]) => { const el = li(pairName(k), why, [], () => { const [a, b] = k.split("|"); focusPair(a, b, res.edges.has(k) ? "road" : "hand", k); }); el.className = cls; return el; }));
+    if (!diff.length) $("listDiff").innerHTML = `<li class="why">없음: 거리와 행군 일수는 그대로입니다.</li>`;
     const dirty = serialize(fix) !== savedText;
     $("saveState").textContent = dirty ? "저장 안 됨 (브라우저에는 남아 있음)" : "저장됨";
     $("undo").disabled = !undoStack.length;
@@ -737,12 +916,19 @@
       box.querySelector(".form").onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); ok(); } if (e.key === "Escape") { sel = null; showInfo(); draw(); } };
       return;
     }
+    if (sel.type === "place" && portById[sel.id]) {
+      const p = portById[sel.id];
+      box.innerHTML = `<b>${esc(p.name)}</b> <span class="why">항구 · ${p.id} · 칸 ${p.c},${p.r}${p.fixedAt ? " (옮김)" : ""}</span><br>${esc(nm(p.city))}에 딸린 항구. 다른 항구와는 배로 이어지고, 배 거리는 실제 위경도로 잽니다: 옮겨도 그림 위 자리만 바뀝니다.` + oldPosLine(p);
+      bindOldPos(p);
+      return;
+    }
     if (sel.type === "place") {
       const n = byId[sel.id] || places.find((p) => p.id === sel.id);
       if (!n) { box.textContent = ""; return; }
       const kindName = PLACE_KINDS[n.kind] || n.kind;
       const roads = [...res.edges.values()].filter((e) => e.a === n.id || e.b === n.id).map((e) => `${nm(e.a === n.id ? e.b : e.a)} ${e.km}km`);
-      box.innerHTML = `<b>${esc(n.name)}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "");
+      box.innerHTML = `<b>${esc(n.name)}</b> <span class="why">${kindName} · ${n.id} · 칸 ${n.c},${n.r}${n.fixedAt ? " (옮김)" : ""}</span><br>길: ${roads.join(", ") || "없음"}` + (pendingA ? `<br>→ 이을 장소를 누르세요` : "") + oldPosLine(n);
+      bindOldPos(n);
       if (n.kind !== "city" && !pendingA) {
         // the city it belongs to: by default the nearest by road
         const auto = autoCountry[n.id], cur = fix.country[n.id] || "";
@@ -783,6 +969,31 @@
     const state = sel.type === "cut" ? "끊은 길" : sel.type === "hand" ? "손 길에만 있음 · " + whyText(sel.key) : e && e.forced ? "강제로 이은 길" : hand.has(sel.key) ? "손 길과 같음" : "격자에만 있음";
     box.innerHTML = `<b>${nm(a)}–${nm(b)}</b> <span class="why">${state}</span>` + (e ? `<br>${e.km}km · 비용 평지 ${e.cost.toFixed(1)}칸 · 험한 정도 ×${rough(e)}` : "");
   }
+  // Where the old map editor had this place drawn, and a button to move it there.
+  function oldCell(id) { const o = OLD_POS[id]; if (!o) return null; artPlace(); return [Math.floor(o[0] / cellPxArt), Math.floor(o[1] / cellPxArt)]; }
+  function oldPosLine(n) {
+    const oc = oldCell(n.id);
+    if (!oc || (oc[0] === n.c && oc[1] === n.r)) return "";
+    const d = Math.hypot(oc[0] - n.c, oc[1] - n.r);
+    return `<div class="row" style="margin-top:4px"><span class="why">옛 지도 편집기 위치: 칸 ${oc[0]},${oc[1]} (${d.toFixed(1)}칸 떨어짐)</span>` +
+      `<button class="small" id="toOld" title="${n.kind === "port" ? "그림 위 자리만 바뀝니다" : "길과 거리가 바뀔 수 있습니다"}">그 칸으로</button></div>`;
+  }
+  function bindOldPos(n) {
+    const b = $("toOld");
+    if (!b) return;
+    b.onclick = () => {
+      const to = oldCell(n.id);
+      if (n.kind !== "port") {
+        if (g.cost[g.idx(to[0], to[1])] === 255) { flash("그 칸은 지나갈 수 없는 칸(강·바다)입니다. 장소 옮기기로 가까운 칸에 놓아 주세요."); return; }
+        if (res.placed.some((p) => p.id !== n.id && p.c === to[0] && p.r === to[1])) { flash("그 칸에는 다른 장소가 있습니다."); return; }
+      }
+      change(() => {
+        const p = fix.places.find((x) => x[0] === n.id);
+        if (p) { const [la, lo] = g.cellLL(to[0], to[1]); p[2] = +la.toFixed(2); p[3] = +lo.toFixed(2); delete fix.at[n.id]; }
+        else fix.at[n.id] = to;
+      });
+    };
+  }
   function showHover() {
     const h = $("hover");
     if (!hoverCell) { h.textContent = ""; return; }
@@ -812,7 +1023,7 @@
   // ---------- saving: the whole grid-fix.js ----------
   function serialize(f) {
     const q = (s) => JSON.stringify(s);
-    const nameOf0 = Object.fromEntries(S.gridPlaces(M, SITES, f).map((n) => [n.id, n.name]));
+    const nameOf0 = Object.fromEntries(S.gridPlaces(M, SITES, f).map((n) => [n.id, n.name]).concat(Object.entries(SITES).map(([id, x]) => [id, x[0]])).reverse());
     const n0 = (id) => nameOf0[id] || id;
     const pairs = (list) => list.slice().sort((x, y) => (n0(x[0]) + n0(x[1])).localeCompare(n0(y[0]) + n0(y[1]), "ko"))
       .map(([a, b, note]) => `      [${q(a)}, ${q(b)}${note ? ", " + q(note) : ""}], // ${n0(a)}–${n0(b)}`);
@@ -824,10 +1035,11 @@
     const places = f.places.map(([id, name, lat, lon, kind, note]) => `      [${q(id)}, ${q(name)}, ${lat}, ${lon}, ${q(kind || "fort")}${note ? ", " + q(note) : ""}],`);
     const block = (name, lines) => lines.length ? [`    ${name}: [`, ...lines, "    ],"] : [`    ${name}: [],`];
     return [
-      "// Hand fixes on the terrain grid (C안). Edited with tools/grid-editor.html",
+      "// Hand fixes on the terrain grid (C안). Edited with tools/grid-editor.html (지도·격자 편집기)",
       "// (it saves this whole file), or by hand. Read by js/gridroads.js.",
       "//   places: [id, name, lat, lon, kind, note?]  new places not in the game yet",
-      "//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank)",
+      "//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank); a place is",
+      "//           drawn on 4안 and 5안 on its cell (ports too, though their cell makes no road)",
       "//   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)",
       "//   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)",
       "//   add:    [a, b, note?]  a road the grid must have, even through another place",
@@ -882,6 +1094,7 @@
       try { back = fileHandle ? (await (await fileHandle.getFile()).text()).replace(/\r\n/g, "\n") : null; } catch (e) {}
       if (back === text || (!fileHandle && back === null)) {
         savedText = text;
+        baseEdges = edgeKm(fix);
         try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
         renderPanel();
         $("saveState").textContent = `저장됨 (${fileHandle ? fileHandle.name : "내려받기"}; 위치는 확인 못 함)`;
@@ -890,6 +1103,7 @@
     }
     if (disk === text) {
       savedText = text;
+      baseEdges = edgeKm(fix);
       try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
       $("saveState").textContent = "저장됨 (게임 폴더의 grid-fix.js 확인)";
       renderPanel();

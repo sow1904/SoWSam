@@ -197,12 +197,19 @@
     const f = 1 + (sp.k - 1) * (1 - d / sp.r);
     return [Math.round(sp.x + (x - sp.x) * f), Math.round(sp.y + (y - sp.y) * f)];
   };
-  // Where a city or stronghold is drawn. On 4안 and 5안 (the same land): at
-  // its true latitude and longitude, unless moved by hand in
-  // tools/map-editor.html (ART4.pos); on the first painting, set by hand or
-  // projected.
-  S.placeXY = (id, lat, lon) => S.MAP_ART === 4 || S.MAP_ART === 5 ? (ART4.pos[id] || S.geoXY(lat, lon))
-    : (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
+  // Where a city or stronghold is drawn. On 4안 and 5안 (the same land):
+  // on its cell of the terrain grid, where its roads start (js/gridgame.js;
+  // moved with tools/grid-editor.html), or at its true latitude and
+  // longitude when the grid has no cell for it. On the first painting: set
+  // by hand or projected.
+  S.gridAt = (id) => {
+    const M = S.MAP || (S.MAPS && S.MAPS.main);
+    return (id && ((M && M.grid && M.grid.at && M.grid.at[id]) || (S.GRID_ROADS && S.GRID_ROADS.at && S.GRID_ROADS.at[id]))) || null;
+  };
+  S.placeXY = (id, lat, lon) => {
+    if (S.MAP_ART === 4 || S.MAP_ART === 5) { const at = S.gridAt(id); return at ? S.geoXY(at[0], at[1]) : S.geoXY(lat, lon); }
+    return (S.MAP && S.MAP.terrain && S.MAP.terrain.pos[id]) || S.project(lat, lon);
+  };
   // The fourth painting (map4) was drawn over the plain latitude-longitude
   // sketch of tools/mapgen.js --geo: places are where they truly are.
   const GEO = { lon0: 96, lon1: 129, lat0: 16, lat1: 43.5 };
@@ -215,22 +222,10 @@
     seasons: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}.jpg`),
     hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map4/terrain_${s}_4096.jpg`), // for a close zoom, as 5안
     mini: "assets/map4/mini.jpg",
-    // places moved by hand from their true latitude and longitude (tools/map-editor.html?art=4)
-    pos: {
-      henei: [1071, 620], hedong: [935, 627], dongjun: [1216, 595], taishan: [1330, 570], weijun: [1141, 560],
-      julu: [1180, 473], bohai: [1331, 417], lelang: [1844, 318], pengcheng: [1340, 668], guangling: [1482, 796],
-      donghai: [1428, 653], qiguo: [1397, 481], beihai: [1446, 535], donglai: [1542, 475], youfufeng: [729, 666],
-      jiuquan: [171, 266], zhangye: [319, 328], nanyang: [1025, 772], xinye: [1033, 834], xiangyang: [1001, 864],
-      nanjun: [1024, 979], changsha: [1069, 1136], wuchang: [1165, 995], hulao: [1077, 661], hangu: [979, 662],
-      tongguan: [883, 680], chencang: [701, 690], hefei: [1318, 877], wuzhang: [733, 699], luogu: [762, 709],
-      wulin: [1093, 1013], chanling: [1022, 1028], baqiu: [1068, 1065], shiyang: [1139, 961], chaisang: [1242, 1030],
-      chibi: [1119, 1007], wankou: [1306, 973], ruxu: [1371, 915], niuzhu: [1396, 890], guabu: [1433, 847],
-      louxian: [1562, 883], shangyu: [1576, 992], changyang: [1559, 439], liekou: [1805, 381],
-    },
   };
   // The fifth painting (map5), in the look of a classic strategy game, was
   // drawn over the same sketch (tools/mapgen.js --geo --real), so the land
-  // lies where it does in 4안 and the places are 4안's. Each season comes in
+  // lies where it does in 4안 and the places are 4안's (the grid's cells). Each season comes in
   // 2048 and 4096: the 2048 is shown (the user's choice: the larger loses the
   // classic grain at the usual zoom), the 4096 over it once the map is
   // zoomed in close (js/ui/map.js).
@@ -239,8 +234,8 @@
     hi: ["spring", "summer", "autumn", "winter"].map((s) => `assets/map5/terrain_${s}_4096.jpg`),
     mini: "assets/map5/mini.jpg",
   };
-  // The paintings, for the map editor: n -> { image, pos }.
-  S.artInfo = (n) => (n === 4 ? { image: ART4.seasons[1], pos: ART4.pos } : n === 5 ? { image: ART5.seasons[1], pos: ART4.pos } : null);
+  // The paintings, for the tools: n -> { image, seasons, hi }.
+  S.artInfo = (n) => (n === 4 ? ART4 : n === 5 ? ART5 : null);
 
   S.MAP_ART = 1; // the painting shown (S.setMapArt)
 
