@@ -11,7 +11,7 @@
   It reads js/data/grid.js (the terrain, made by tools/mapgen.js --geo --grid)
   and js/data/grid-fix.js (the hand fixes), finds the roads live with
   js/gridroads.js, and saves the fixes back as the whole grid-fix.js.
-  A place's grid cell is where the game draws it on 4안 and 5안 (S.placeXY),
+  A place's grid cell is where the game draws it on 5안 and 6안 (S.placeXY),
   so the paintings can be laid under the grid to place things by eye. It
   took over from tools/map-editor.html, whose hand-set drawing places
   (OLD_POS below) can be shown for comparison.
@@ -116,7 +116,7 @@
       </div>
       <div id="artBox">
         <div class="row"><b>지도 미리보기</b> <kbd>T</kbd>
-          <span class="seg" id="artSeg"><button data-art="">끄기</button><button data-art="4">4안 수묵</button><button data-art="5">5안 고전</button></span>
+          <span class="seg" id="artSeg"><button data-art="">끄기</button><button data-art="6">6안 채색</button><button data-art="5">5안 고전</button></span>
         </div>
         <div class="row" style="margin-top:5px">
           <select id="artSkin" style="font:inherit">
@@ -132,7 +132,7 @@
         <div class="row" style="margin-top:3px">
           <label title="예전 지도 편집기에서 손으로 옮겨 두었던 그림 위 위치"><input type="checkbox" id="oldPos"> 옛 지도 편집기 위치 보기</label>
         </div>
-        <p class="hint">장소가 놓인 칸이 곧 게임 지도(4안·5안 공통)에 그려지는 자리입니다. 장소 옮기기(M)로 칸을 바꾸면 지도 위 위치도 같이 바뀝니다.</p>
+        <p class="hint">장소가 놓인 칸이 곧 게임 지도(5안·6안 공통)에 그려지는 자리입니다. 장소 옮기기(M)로 칸을 바꾸면 지도 위 위치도 같이 바뀝니다.</p>
       </div>
 
       <h2>저장본과 달라진 길 <span class="n" id="nDiff"></span></h2>
@@ -165,7 +165,7 @@
           · 칸 비용은 평지 한 칸(10km 평탄한 길)을 1로 봅니다. 산 칸이 8이면 평지 8칸만큼 걸립니다.<br>
           · 막힘 칸은 지나갈 수 없습니다. 나루는 황하·장강 칸을 건널 수 있게 엽니다.<br>
           · 길은 두 장소의 가장 싼 경로가 다른 장소 곁(1칸)을 지나지 않고, 다른 장소를 거치는 길보다 20% 넘게 쌀 때만 생깁니다.<br>
-          · 장소의 칸이 곧 게임 지도(4안 수묵·5안 고전, 둘 다 같은 위치)에 그려지는 자리입니다. 지도 미리보기를 켜고 그림을 보며 옮기세요. T로 미리보기를 켜고 끕니다.<br>
+          · 장소의 칸이 곧 게임 지도(6안 채색·5안 고전, 둘 다 같은 위치)에 그려지는 자리입니다. 지도 미리보기를 켜고 그림을 보며 옮기세요. T로 미리보기를 켜고 끕니다.<br>
           · 성·관문·요새·거점을 옮기면 그 칸에서 길을 다시 찾으므로 거리가 바뀔 수 있습니다. [저장본과 달라진 길]에서 확인하세요. 항구(파란 점)는 옮겨도 거리와 상관없습니다.<br>
           · 고친 내용은 브라우저에 자동으로 남지만, 게임에 들어가려면 [저장]으로 js/data/grid-fix.js 에 써야 합니다.<br>
           · Ctrl+Z 되돌리기, Ctrl+Y 다시하기, Ctrl+S 저장, Esc 선택 취소.
@@ -204,7 +204,7 @@
   const undoStack = [], redoStack = [];
   const key = S.gridKey;
 
-  // Where tools/map-editor.html had places drawn on 4안·5안 (pixels of the
+  // Where tools/map-editor.html had places drawn on 5안·6안 (pixels of the
   // 2048 painting) before the grid cell became the one place: for comparison.
   const OLD_POS = {
       henei: [1071, 620], hedong: [935, 627], dongjun: [1216, 595], taishan: [1330, 570], weijun: [1141, 560],
@@ -316,13 +316,13 @@
   const mouse = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
   // ---------- the paintings under the roads (지도 미리보기) ----------
-  // 4안 (assets/map4) and 5안 (assets/map5), 2048 x 2048, are drawn on plain
+  // 5안 (assets/map5) and 6안 (assets/map6), 2048 x 2048, are drawn on plain
   // latitude and longitude, as the grid: S.geoXY gives where a cell's centre
   // falls on them, and a place is drawn in the game at its cell's centre.
   // Two far cells fix the scale (geoXY rounds to whole pixels). Close in,
   // the 4096 pictures are used.
   const ART_KEY = "sowsam-grid-editor-art2";
-  const art = { n: "", last: "4", skin: "summer", alpha: 1, cells: false, old: false, icons: true, img: null, hiImg: null, src: "", hiSrc: "" };
+  const art = { n: "", last: "6", skin: "summer", alpha: 1, cells: false, old: false, icons: true, img: null, hiImg: null, src: "", hiSrc: "" };
   let cellPxArt = 1; // painting pixels per cell
   function artPlace() {
     const [x0, y0] = S.geoXY(...g.cellLL(0, 0)), [x1, y1] = S.geoXY(...g.cellLL(g.cols - 1, g.rows - 1));
@@ -344,11 +344,11 @@
     try { localStorage.setItem(ART_KEY, JSON.stringify({ n: art.n, last: art.last, skin: art.skin, alpha: art.alpha, cells: art.cells, old: art.old, icons: art.icons })); } catch (e) { /* private window: not kept */ }
     draw();
   }
-  const toggleArt = () => setArt({ n: art.n ? "" : art.last || "4" });
+  const toggleArt = () => setArt({ n: art.n ? "" : art.last || "6" });
   {
     let saved = null;
     try { saved = JSON.parse(localStorage.getItem(ART_KEY) || "null"); } catch (e) { saved = null; }
-    if (saved) Object.assign(art, { n: saved.n || "", last: saved.last || "4", skin: SEASONS.includes(saved.skin) ? saved.skin : "summer", alpha: saved.alpha || 1, cells: !!saved.cells, old: !!saved.old, icons: saved.icons !== false });
+    if (saved) Object.assign(art, { n: saved.n === "4" ? "6" : saved.n || "", last: saved.last === "5" ? "5" : "6", skin: SEASONS.includes(saved.skin) ? saved.skin : "summer", alpha: saved.alpha || 1, cells: !!saved.cells, old: !!saved.old, icons: saved.icons !== false });
     $("artSkin").value = art.skin; $("artAlpha").value = Math.round(art.alpha * 100);
     $("artCells").checked = art.cells; $("oldPos").checked = art.old; $("artIcons").checked = art.icons;
     $("artIcons").addEventListener("change", () => setArt({ icons: $("artIcons").checked }));
@@ -371,21 +371,21 @@
     return art.img.complete && art.img.naturalWidth ? art.img : null;
   }
 
-  // ---------- the buildings of 4안 and 5안, as the game draws them (js/ui/map.js) ----------
+  // ---------- the buildings of 5안 and 6안, as the game draws them (js/ui/map.js) ----------
   // Sizes in painting pixels at the game's usual scale: a castle of its size
   // (the Han capital as the palace), a stronghold of its kind (a site not yet
   // built as its ground), a port, and a village on a 거점.
   const CITY_GEO = {
-    4: { c1: [208, 163], c2: [211, 166], c3: [216, 184], c4: [217, 192], c5: [216, 199], palace: [222, 195] },
     5: { c1: [216, 144], c2: [216, 145], c3: [213, 156], c4: [213, 138], c5: [216, 144], palace: [216, 145] },
+    6: { c1: [214, 141], c2: [221, 150], c3: [213, 146], c4: [213, 134], c5: [213, 141], palace: [216, 148] },
   };
   const FORT_GEO = {
-    4: { pass: [20.3, 19], fort: [24, 19.9], port: [28, 27.2], site: [24.9, 19.6] },
     5: { pass: [20.9, 15.8], fort: [24, 17.5], port: [28, 16.4], site: [24.5, 16.7] },
+    6: { pass: [20.3, 17.3], fort: [24, 16.7], port: [21, 16.6], site: [23, 16.9] },
   };
-  const VILLAGE = { 4: 0.756, 5: 0.63 }; // height for a width of 1
+  const VILLAGE = { 5: 0.63, 6: 0.749 }; // height for a width of 1
   const GEO_CITY = 0.78 * 0.75, VILLAGE_W = 215 * 0.4 * (0.9 + 3 * 0.04) * 0.72 * 0.78 * (2 / 5);
-  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan"]);
+  const MIRRORED = new Set(["igwolgwan", "mugwan", "hogwan", "tongguan", "myeonjukgwan", "hulao"]);
   const iconCache = {};
   function iconImg(src) {
     let im = iconCache[src];
@@ -432,7 +432,7 @@
     ctx.setTransform(view.s * dpr, 0, 0, view.s * dpr, view.x * dpr, view.y * dpr);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(base, 0, 0);
-    // the painting (4안 or 5안) over the cells, when chosen
+    // the painting (5안 or 6안) over the cells, when chosen
     const pic = art.n && artImage();
     if (pic) {
       const a = artPlace();
@@ -1039,7 +1039,7 @@
       "// (it saves this whole file), or by hand. Read by js/gridroads.js.",
       "//   places: [id, name, lat, lon, kind, note?]  new places not in the game yet",
       "//   at:     { id: [col, row] }  a place moved to another cell (e.g. the right bank); a place is",
-      "//           drawn on 4안 and 5안 on its cell (ports too, though their cell makes no road)",
+      "//           drawn on 5안 and 6안 on its cell (ports too, though their cell makes no road)",
       "//   country: { id: city }  the city a stronghold or 거점 belongs to (else the nearest by road)",
       "//   cells:  [col, row, kind]  kind: plain hill rough mountain wall | ford | cost (1-255)",
       "//   add:    [a, b, note?]  a road the grid must have, even through another place",
