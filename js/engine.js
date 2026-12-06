@@ -549,11 +549,12 @@
   const fail = (msg) => ({ ok: false, msg });
 
   S.preview = {
-    train: (o) => 5 + Math.round(o.cmd / 8),
+    // The 병사 seats (js/standing.js) drill and draft harder.
+    train: (o, state) => Math.round((5 + Math.round(o.cmd / 8)) * (1 + (state ? S.officeKind(state, o.force, "troops") : 0))),
     // War-weary people answer the call less willingly.
     draft: (state, c, o) => {
       const w = c.owner ? state.forces[c.owner].weariness : 0;
-      const base = Math.min(c.pop * 0.02, 1500 + o.cmd * 15) * (0.6 + c.order / 250) * (1 - w / 200);
+      const base = Math.min(c.pop * 0.02, 1500 + o.cmd * 15) * (0.6 + c.order / 250) * (1 - w / 200) * (1 + S.officeKind(state, c.owner, "troops"));
       return Math.max(0, Math.round(Math.min(base, c.manpower)));
     },
   };
@@ -588,7 +589,7 @@
     if (err) return fail(err);
     if (c.troops <= 0) return fail("훈련할 병사가 없습니다.");
     if (c.train >= 100) return fail("훈련도가 이미 최대입니다.");
-    const gain = Math.min(100 - c.train, S.preview.train(o));
+    const gain = Math.min(100 - c.train, S.preview.train(o, state));
     c.train += gain;
     o.done = true;
     return { ok: true, msg: `${S.josa(o.name, "이", "가")} ${c.name}의 병사를 훈련해 훈련도가 ${gain} 올랐습니다.` };
@@ -613,7 +614,7 @@
     o.done = true;
     const hidden = S.officersIn(state, cid, (x) => x.status === "free" && x.hidden);
     for (const h of hidden) {
-      if (S.chance(state, S.searchChance(o))) {
+      if (S.chance(state, S.searchChance(o, state))) {
         h.hidden = false;
         return { ok: true, found: h.id, msg: `${S.josa(o.name, "이", "가")} 재야의 인재 ${S.josa(h.name, "을", "를")} 찾아냈습니다!` };
       }
@@ -626,13 +627,14 @@
     return { ok: true, msg: `${S.josa(o.name, "이", "가")} ${S.josa(c.name, "을", "를")} 탐색했지만 아무것도 찾지 못했습니다.` };
   };
 
-  S.searchChance = (o) => Math.min(100, Math.round(25 + o.wit / 2));
+  // The 인재 seats (js/standing.js) help find and win men.
+  S.searchChance = (o, state) => Math.min(100, Math.round(25 + o.wit / 2 + (state ? S.officeKind(state, o.force, "talent") : 0)));
 
   S.recruitChance = function (state, recruiter, target) {
     // One who keeps faith with a fallen lord never serves its destroyer.
     if (S.recruitBar(state, recruiter.force, target)) return 0;
     if (S.isPlayer && S.isPlayer(state, target)) return 0; // the player chooses his own lord (js/persona.js)
-    const court = S.courtRecruitBonus(state, recruiter, target) + S.recruitFeel(state, recruiter.force, target);
+    const court = S.courtRecruitBonus(state, recruiter, target) + S.recruitFeel(state, recruiter.force, target) + S.officeKind(state, recruiter.force, "talent");
     if (target.status === "free") return clamp(Math.round(35 + recruiter.speech / 2 + court), 5, 95);
     if (target.status === "captive") {
       // A ruler taken captive serves no one: he is freed or put to death.
@@ -897,7 +899,9 @@
   };
   S.rumorChance = function (state, o, cid) {
     const g = S.cityWit(state, cid);
-    return clamp(Math.round(30 + o.plot * 0.7 - (g ? g.wit : 30) * 0.5), 5, 90);
+    const c = S.place(state, cid);
+    const sec = S.officeKind(state, o.force, "secret") - (c && c.owner ? S.officeKind(state, c.owner, "secret") : 0); // 기밀 seats
+    return clamp(Math.round(30 + o.plot * 0.7 - (g ? g.wit : 30) * 0.5 + sec), 5, 90);
   };
   S.discordChance = function (state, o, t) {
     if (t.status !== "serving" || S.isRuler(state, t) || isKin(state, t)) return 0;
@@ -905,7 +909,8 @@
     const wit = Math.max(t.wit, g ? g.wit : 0);
     const trait = { 의리: -20, 변심: 15, 야심: 10, 무욕: -5 };
     const mod = S.traitsOf(t).reduce((s, k) => s + (trait[k] || 0), 0);
-    return clamp(Math.round(20 + o.plot * 0.7 - wit * 0.5 - (t.loyalty - 50) * 0.4 - (t.bond || 0) * 0.15 + mod), 3, 85);
+    const sec = S.officeKind(state, o.force, "secret") - S.officeKind(state, t.force, "secret"); // 기밀 seats
+    return clamp(Math.round(20 + o.plot * 0.7 - wit * 0.5 - (t.loyalty - 50) * 0.4 - (t.bond || 0) * 0.15 + mod + sec), 3, 85);
   };
   S.schemeEffect = {
     rumor: (o) => ({ order: 8 + Math.floor(o.plot / 8), consent: 3 + Math.floor(o.plot / 25) }),
@@ -1016,7 +1021,10 @@
     const wb = S.gearWall((1 + Math.max(0, t.wall - S.gearBatter(gear) * 15) / 2000) * gentryDefense(t), gear);
     const a = power(troops, att, from.train, 1) * S.unitMul(unit, gu, "siegeA", 1) * S.gearKill(gear) * (t.stakes > 0 && S.STAKES ? S.STAKES.blunt : 1);
     const d = power(seen, def, t.train, wb) * S.unitMul(gu, unit, "siegeD", 1) * S.houseDefense(t, state) * S.gearSuppress(gear);
-    return { att: Math.round(a), def: Math.round(d), ratio: d > 0 ? a / d : 99 };
+    // Seats at court (js/standing.js), as in the siege itself (js/battle.js).
+    const aSeat = 1 + S.vanEdge(state, from.owner, oids) + S.suppressEdge(state, from.owner, t.owner);
+    const dSeat = 1 + S.guardEdge(state, t) + S.suppressEdge(state, t.owner, from.owner);
+    return { att: Math.round(a * aSeat), def: Math.round(d * dSeat), ratio: d > 0 ? (a * aSeat) / (d * dSeat) : 99 };
   };
 
   // What marches out: whole counts by type ({id: n}), all of one type (an
@@ -1266,7 +1274,7 @@
         o.city = S.homeCity(state, o.city);
         S.officersMoved(state);
         S.addLog(state, `${S.josa(o.name, "이", "가")} ${S.josa(S.forceName(state, f), "을", "를")} 떠나 재야로 돌아갔습니다.`, f === state.playerForce ? "warn" : "info");
-      } else if (S.chance(state, (10 + Math.max(0, state.forces[o.force].weariness - 50) / 2) * S.loyaltyDrift(o) * (1 - (o.bond || 0) / 200))) {
+      } else if (S.chance(state, (10 + Math.max(0, state.forces[o.force].weariness - 50) / 2) * S.loyaltyDrift(o) * (1 - (o.bond || 0) / 200) * (1 - S.officeKind(state, o.force, "audit")))) {
         o.loyalty = Math.max(0, o.loyalty - 1);
       }
     }

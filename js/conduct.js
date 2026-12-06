@@ -130,6 +130,7 @@
     if (c.gold < R.poorGold) p += R.poor;
     if (S.atWarWith(state, f.id, t.owner)) p += R.war;
     if (S.rel(state, c.owner, t.owner) < R.feudRel) p += R.feud;
+    p *= 1 - S.officeKind(state, t.owner, "suppress"); // the 토벌 seats of the raided (js/standing.js)
     return Math.round(p * 10) / 10;
   };
   // The raided force looks for revenge on fid (js/war.js): 0 or a lift.

@@ -53,7 +53,7 @@
     const cols = [
       ["세력", (r) => r.f.name, (r) => `${swatch(r.f)}${r.f.name}군${r.f.emperor ? " (황제)" : ""}${r.f.id === state.playerForce ? " <em>나</em>" : ""}` +
         (S.houseOf(state, r.f.id) ? ` <em title="${S.HOUSES[S.houseOf(state, r.f.id)].help}">${S.HOUSES[S.houseOf(state, r.f.id)].name}</em>` : "")],
-      ["작위", (r) => (r.f.emperor ? 99 : S.titleRank(S.titleKey(state, r.f.id))), (r) => S.titleName(state, r.f.id) + (r.f.titleDue ? ` <span class="hint" title="헌제의 칙사가 오는 중">→${S.TITLES[S.titleRank(r.f.titleDue.key)].name}</span>` : "")],
+      ["작위", (r) => (r.f.emperor ? 99 : S.titleRank(S.titleKey(state, r.f.id))), (r) => S.titleName(state, r.f.id) + (r.f.titleDue ? ` <span class="hint" title="헌제의 칙사가 오는 중">→${S.titleLabel(state, r.f.id, r.f.titleDue.key)}</span>` : "")],
       ["체제", (r) => S.regime(state, r.f.id).label],
       ["수도", (r) => (state.cities[S.capitalOf(state, r.f.id)] || {}).name || "-"],
       ["도시", (r) => r.t.cities], ["무장", (r) => r.t.officers],
@@ -273,7 +273,7 @@
       ...S.ABILITY_KEYS.map((k) => [S.ABILITY_NAMES[k], (o) => o[k]]),
       ["충성", (o) => (serving(o) ? o.loyalty : -1), (o) => (serving(o) ? o.loyalty : "-")],
       ["유대", (o) => (serving(o) ? o.bond || 0 : -1), (o) => (serving(o) ? o.bond || 0 : "-")],
-      ["관직", (o) => (serving(o) ? S.seatValue(state, o) * 10 - (S.officeOf(state, o) ? S.officeOf(state, o).min / 100 : 0) : -1), UI.seatName],
+      ["관직", (o) => (serving(o) ? S.seatValue(state, o) : -1), UI.seatName],
       ["명성", (o) => o.fame || 0],
       ["공적", (o) => (serving(o) ? o.merit || 0 : -1), (o) => (serving(o) ? o.merit || 0 : "-")],
       ["만족", (o) => (serving(o) ? o.content : -1), (o) => (serving(o) ? UI.contentCell(o) : "-")],
@@ -296,7 +296,7 @@
     if (o.status !== "serving") return "-";
     if (S.isRuler(state, o)) return "군주";
     const off = S.officeOf(state, o);
-    if (off) return `<b>${off.name}</b>`;
+    if (off) return `<b title="${S.officeGrade(state, o.force, off)}품 ${off.role}">${S.officeName(state, o.force, off)}</b>`;
     const c = S.governs(state, o);
     return c ? `<span title="${S.GOVERNOR_TYPES[S.governorType(state, o)]}">${c.name} 태수 · ${S.governorType(state, o)}</span>` : "-";
   };
@@ -313,8 +313,9 @@
     const o = state.officers[a.oid], off = S.officeDef(a.key);
     if (!o || !off) return "";
     const h = S.holder(state, a.fid, a.key);
-    return `<p><b>${o.name}</b>${S.josa(o.name, "이", "가").slice(o.name.length)} <b>${off.name}</b> 자리를 청합니다. <span class="hint">(명성 ${o.fame} · 공적 ${o.merit} · 만족 ${o.content})</span> ` +
-      (h ? `지금 ${off.name} ${S.josa(h.name, "은", "는")} 밀려납니다. ` : "") +
+    const name = S.officeName(state, a.fid, off);
+    return `<p><b>${o.name}</b>${S.josa(o.name, "이", "가").slice(o.name.length)} <b>${name}</b> 자리를 청합니다. <span class="hint">(명성 ${o.fame} · 공적 ${o.merit} · 만족 ${o.content})</span> ` +
+      (h ? `지금 ${name} ${S.josa(h.name, "은", "는")} 밀려납니다. ` : "") +
       `<button data-action="officeYes" data-id="${a.id}">들어준다</button> <button data-action="officeNo" data-id="${a.id}">물리친다</button></p>`;
   };
   UI.showOffices = function () {
@@ -323,21 +324,32 @@
     const edit = me === state.playerForce && !state.over && !UI.handsOff();
     const open = new Set(S.openSeats(state, me));
     const n = S.citiesOf(state, me).length;
-    const rows = S.OFFICES.map((x) => {
-      if (!open.has(x)) return `<tr class="done"><td><b>${x.name}</b></td><td>${x.role}</td><td colspan="5" class="hint">도시 ${x.min}개부터 (지금 ${n}개)</td></tr>`;
+    const tier = S.forceTier(state, me);
+    const row = (x) => {
+      const name = S.officeName(state, me, x);
+      if (!open.has(x)) return `<tr class="done"><td><b>${name}</b></td><td>${x.role}</td><td colspan="5" class="hint">${x.common ? `도시 ${x.min}개부터 (지금 ${n}개)` : x.help}</td></tr>`;
       const h = S.holder(state, me, x.key);
       const cands = edit ? S.officeCandidates(state, me, x.key).filter((o) => o !== h).slice(0, 10) : [];
-      const pick = edit ? `<select id="off_${x.key}">${cands.map((o) => `<option value="${o.id}">${o.name} (적성 ${Math.round(S.officeFit(state, me, o, x.key))}${S.officeOf(state, o) ? " · " + S.officeOf(state, o).name : ""})</option>`).join("")}</select> ` +
+      const pick = edit ? `<select id="off_${x.key}">${cands.map((o) => `<option value="${o.id}">${o.name} (적성 ${Math.round(S.officeFit(state, me, o, x.key))}${S.officeOf(state, o) ? " · " + S.officeName(state, me, S.officeOf(state, o)) : ""})</option>`).join("")}</select> ` +
         `<button data-action="appoint" data-key="${x.key}">임명</button>` + (h ? ` <button data-action="dismissOffice" data-key="${x.key}">파면</button>` : "") : "";
-      return `<tr><td title="${x.help}"><b>${x.name}</b></td><td>${x.role}</td>` +
+      return `<tr><td title="${x.help}"><b>${name}</b></td><td title="${x.help}">${x.role}</td>` +
         `<td>${h ? h.name : `<span class="hint">비어 있음</span>`}</td><td>${h ? Math.round(S.officeFit(state, me, h, x.key)) : "-"}</td>` +
         `<td>${h ? UI.contentCell(h) : "-"}</td><td>${h ? S.ambitionLabels(state, h).join(" ") : "-"}</td><td>${pick}</td></tr>`;
-    }).join("");
+    };
+    // 장사·군사, then each title's seats, the highest first; the next title's seats show what it would open.
+    const groups = [["공통 (작위와 상관없음)", S.OFFICES.filter((x) => x.common)]];
+    for (const t of Object.keys(S.TITLE_LABEL)) {
+      const list = S.OFFICES.filter((x) => x.title === t);
+      if (!list.length || list[0].tier > tier + 1) continue;
+      const lock = list[0].tier > tier ? " — 다음 작위에 열림" : "";
+      groups.push([`${S.TITLE_LABEL[t]} 관직 (${9 - list[0].tier}품)${lock}`, list.filter((x) => x.side === "문관").concat(list.filter((x) => x.side === "무관"))]);
+    }
+    const rows = groups.map(([head, list]) => `<tr><th colspan="7" style="text-align:left">${head}</th></tr>` + list.map(row).join("")).join("");
     const asks = edit ? (state.officeAsks || []).filter((a) => a.fid === me) : [];
     UI.openModal(title(`관직 — ${S.forceName(state, me)}`) +
       `<div class="otable"><table><tr><th>관직</th><th>맡은 일</th><th>맡은 사람</th><th>적성</th><th>만족</th><th>야망</th><th></th></tr>${rows}</table></div>` +
       (asks.length ? `<h3>관직 요구</h3>${asks.map(UI.officeAskRow).join("")}` : "") +
-      `<p class="hint">관직 이름에 마우스를 올리면 하는 일이 보입니다. 적성은 그 자리에 맞는 능력, 명성, 공적, 군주의 의견을 합친 값입니다. ` +
+      `<p class="hint">관직 이름에 마우스를 올리면 하는 일이 보입니다(효과는 그 자리의 최대치, 맡은 사람의 능력이 50을 넘는 만큼 나옵니다). 작위가 오르면 그 작위의 관직이 더 열립니다. 적성은 그 자리에 맞는 능력, 명성, 공적, 군주의 의견을 합친 값입니다. ` +
       `공적과 명성이 높은데 자리가 낮은 출세욕 강한 무장은 만족이 떨어지고 더 높은 자리를 요구합니다. 밀려나거나 파면된 사람은 군주에게 불만을 품습니다.</p>` +
       (edit ? `<p>국경 습격: <b>${state.forces[me].noRaids ? "금지" : "허용"}</b> <button data-action="toggleRaids">${state.forces[me].noRaids ? "허용한다" : "금한다"}</button> ` +
         `<span class="hint">출세형 태수는 공을 세우려 이웃 세력의 성을 습격합니다. 금하면 할거형 태수만 습격합니다.</span></p>` : "") +
@@ -555,7 +567,7 @@
       html += `<p>지금 작위: <b>${S.titleName(state, me)}</b>` +
         ` <span class="hint">(성 ${S.citiesOf(state, me).length}개, 온전한 주 ${w.provs.map((p) => S.PROVINCES[p]).join("·") || "없음"}, 온전한 지방 ${w.regions.map((r) => S.REGIONS[r].name).join("·") || "없음"}, 군주 명성 ${state.officers[f.ruler].fame || 0})</span></p>` +
         (f.realmAsk ? `<p><button data-action="realmPick">${f.emperor ? "국호 고르기" : "나라 이름 고르기"}</button></p>` : "") +
-        (f.titleDue ? `<p>헌제의 칙사가 ${S.TITLES[S.titleRank(f.titleDue.key)].name} 작위를 가지고 오는 중입니다. (${Math.max(0, f.titleDue.at - S.today(state))}일 뒤)</p>` : "");
+        (f.titleDue ? `<p>헌제의 칙사가 ${S.titleLabel(state, f.id, f.titleDue.key)} 작위를 가지고 오는 중입니다. (${Math.max(0, f.titleDue.at - S.today(state))}일 뒤)</p>` : "");
     }
     html += `<div class="otable titles"><table><tr><th>작위</th><th>조건</th><th>이름</th><th>지금 받은 세력</th></tr>` +
       S.TITLES.slice().reverse().map((t) => {
@@ -564,7 +576,7 @@
         return `<tr${me && !state.forces[me].emperor && S.titleKey(state, me) === t.key ? ' class="me"' : ""}><td><b>${t.name}</b></td><td>${t.need}</td><td class="hint">${t.named}</td><td>${who.join(", ") || "-"}</td></tr>`;
       }).join("") + `</table></div>` +
       `<p class="hint">조건을 채운 지 한 달 뒤에 헌제의 칙사가 이르러 작위를 내립니다. 그때 조건을 잃었으면 그냥 돌아갑니다. 작위 이름은 칙사가 떠날 때의 수도와 주로 정해집니다. 받은 작위는 땅을 잃어도 남고, 군주가 바뀌어도 세력이 이어받습니다. ` +
-      `공을 받을 때 나라 이름을 정합니다. 컴퓨터는 수도에 맞는 이름을 고르고, 플레이어는 직접 고릅니다. 한 나라 이름은 한 군주만 쓸 수 있습니다. 황제는 선양이나 칭제로만 오르며, 그 나라 이름을 씁니다(중(仲) 원술, 위(魏) 조조, 오(吳) 손권, 촉한 유비, 진(晉) 사마씨는 그 이름, 다른 군주가 쓰고 있으면 제 나라 이름). 한조중시 군주는 한 왕조가 끝난 뒤 한(漢)을 잇고, 한(漢) 황제만은 여럿일 수 있습니다.</p>`;
+      `처음 왕이나 공을 받을 때 나라 이름을 정합니다. 한 왕조가 있는 동안 유씨 군주만 왕이 되고 다른 군주는 공이 되며(조조는 216년부터 왕), 한 왕조가 끝나면 공은 모두 왕을 칭합니다. 컴퓨터는 수도에 맞는 이름을 고르고, 플레이어는 직접 고릅니다. 한 나라 이름은 한 군주만 쓸 수 있습니다. 황제는 선양이나 칭제로만 오르며, 그 나라 이름을 씁니다(중(仲) 원술, 위(魏) 조조, 오(吳) 손권, 촉한 유비, 진(晉) 사마씨는 그 이름, 다른 군주가 쓰고 있으면 제 나라 이름). 한조중시 군주는 한 왕조가 끝난 뒤 한(漢)을 잇고, 한(漢) 황제만은 여럿일 수 있습니다.</p>`;
     return html;
   }
   // Naming the realm when the player is made 공, and the dynasty whenever
@@ -698,7 +710,7 @@
     },
     dismissOffice: (d) => {
       const h = S.holder(state, state.playerForce, d.key);
-      if (!h || !confirm(`${S.josa(h.name, "을", "를")} ${S.officeDef(d.key).name}에서 파면할까요? 그는 불만을 품습니다.`)) return;
+      if (!h || !confirm(`${S.josa(h.name, "을", "를")} ${S.officeName(state, state.playerForce, S.officeDef(d.key))}에서 파면할까요? 그는 불만을 품습니다.`)) return;
       if (UI.result(S.dismiss(state, state.playerForce, d.key))) UI.showOffices();
     },
     officeYes: (d) => { UI.result(S.answerOfficeAsk(state, +d.id, true)); if ($("#off_chancellor")) UI.showOffices(); else UI.showOfficeAsks(); },

@@ -66,6 +66,7 @@
     p *= weary(state, fid);
     if (sameClan(o, rulerOf(state, fid))) p *= R.kin;
     if (S.rebelNature) p *= S.rebelNature(state, o); // a 할거 governor (js/conduct.js)
+    p *= 1 - S.officeKind(state, fid, "audit"); // 감찰 seats (js/standing.js)
     return Math.min(R.max, Math.round(p * 10) / 10);
   };
   // The cities o would take: his own, and those of his faction's discontented.

@@ -616,8 +616,12 @@
     // With a relief army in the field the besiegers must split their men.
     const split = b.relief ? 0.7 : 1;
     const gu = S.garrisonUnit(t);
-    const aPow = S.power(A.troops, S.sideStats(atk, 30), A.train, 1) * S.unitMul(A.unit, gu, "siegeA", 1) * moraleMul(A.morale) * split * (staked ? S.STAKES.blunt : 1) * (A.fortune || 1);
-    const dPow = S.power(t.troops, S.sideStats(defs, t.owner ? 40 : 35), t.train, wb) * S.unitMul(gu, A.unit, "siegeD", 1) * moraleMul(b.def.morale) * S.houseDefense(t, state) * S.gearSuppress(gear) / (A.fortune || 1);
+    // Seats at court (js/standing.js): 선봉 with the army, 수비 at a seat
+    // city, 토벌 against those who split away.
+    const aSeat = 1 + S.vanEdge(state, A.force, atk.map((o) => o.id)) + S.suppressEdge(state, A.force, t.owner);
+    const dSeat = 1 + S.guardEdge(state, t) + S.suppressEdge(state, t.owner, A.force);
+    const aPow = S.power(A.troops, S.sideStats(atk, 30), A.train, 1) * S.unitMul(A.unit, gu, "siegeA", 1) * moraleMul(A.morale) * split * (staked ? S.STAKES.blunt : 1) * (A.fortune || 1) * aSeat;
+    const dPow = S.power(t.troops, S.sideStats(defs, t.owner ? 40 : 35), t.train, wb) * S.unitMul(gu, A.unit, "siegeD", 1) * moraleMul(b.def.morale) * S.houseDefense(t, state) * S.gearSuppress(gear) / (A.fortune || 1) * dSeat;
     let lossD = Math.round(aPow * S.BATTLE_RATE.siege * rnd() * S.gearKill(gear));
     let lossA = Math.round(dPow * S.BATTLE_RATE.siege * rnd() * (staked ? S.STAKES.bleed : 1));
     lossD += ruse(state, b, atk, defs, t.troops, ["화공", "위계", "야습"], S.aidOf(gu).scout);
@@ -798,7 +802,7 @@
     const unit = S.mixOf(counts);
     const field = has(team, "야전");
     const sPow = S.power(n, S.sideStats(team, 35), t.train, 1) * S.unitMul(unit, A.unit, "field", 1) * skillMul(team) * moraleMul(D.morale);
-    const aPow = S.power(A.troops, S.sideStats(atk, 30), A.train, 1) * S.unitMul(A.unit, unit, "field", 1) * moraleMul(A.morale) * S.SORTIE.front;
+    const aPow = S.power(A.troops, S.sideStats(atk, 30), A.train, 1) * S.unitMul(A.unit, unit, "field", 1) * moraleMul(A.morale) * S.SORTIE.front * (1 + S.vanEdge(state, A.force, atk.map((o) => o.id)));
     const r = sPow / Math.max(1, aPow);
     // Watch-tower carts see them coming.
     let p = 0.45 + 0.2 * Math.log2(Math.max(0.05, r)) + (field ? 0.1 : 0) + (leader.war - 75) / 200 - 0.15 * S.aidOf(A.unit).scout;
@@ -1073,7 +1077,7 @@
     const R = b.relief, A = b.att;
     const rel = crewOf(state, R.officers, R.force);
     const rnd = () => 0.8 + S.rand(state) * 0.4;
-    const rPow = S.power(R.troops, S.sideStats(rel, 35), R.train, 1) * S.unitMul(R.unit, A.unit, "field", 1) * skillMul(rel) * moraleMul(R.morale) * S.HOME_GROUND;
+    const rPow = S.power(R.troops, S.sideStats(rel, 35), R.train, 1) * S.unitMul(R.unit, A.unit, "field", 1) * skillMul(rel) * moraleMul(R.morale) * S.HOME_GROUND * (1 + S.vanEdge(state, R.force, rel.map((o) => o.id)));
     const aPow = S.power(A.troops, S.sideStats(atk, 30), A.train, 1) * S.unitMul(A.unit, R.unit, "field", 1) * moraleMul(A.morale) * 0.3;
     const lossA = Math.min(A.troops, Math.round(rPow * S.BATTLE_RATE.field * 0.6 * rnd()));
     const lossR = Math.min(R.troops, Math.round(aPow * S.BATTLE_RATE.field * rnd()));
