@@ -56,7 +56,7 @@ const fbm = (x, y, oct = 5) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < 
 
 // ---------- the land ----------
 const M = S.MAPS.main;
-// The rivers as [lat, lon] (they were in js/data/map.js, for the first painting's outline).
+// The rivers as [lat, lon] (once in js/data/map.js, for the first painting's outline).
 // Yellow River (Later Han course), Wei, Han, Yangtze, Huai, Xiang, Gan, Min, Xi, Red, Liao.
 const rivers = [
   [[35.5, 102.5], [36.1, 103.8], [37.5, 105.2], [38.5, 106.3], [39.7, 106.8], [40.3, 107.0], [40.8, 108.5],

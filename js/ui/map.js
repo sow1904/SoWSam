@@ -135,8 +135,7 @@
 
   // ---------- which painting of the map (S.MAP_ART, js/data/map.js) ----------
   const ART_KEY = "sowsam.mapArt";
-  // 6안 (painted; in 4안's place since 2026-12-06, a choice of 4안 kept
-  // turns to it) by default; 5안 (the classic-game look) is a choice in 시스템.
+  // 6안 (painted; a saved choice of the gone 4안 turns to it) by default; 5안 (the classic-game look) is a choice in 시스템.
   try { S.setMapArt(+localStorage.getItem(ART_KEY) === 5 ? 5 : 6); } catch (e) { S.setMapArt(6); }
   UI.setMapArt = function (n) {
     S.setMapArt(n, state);
@@ -302,7 +301,7 @@
   // emperor's court show the palace. Art: the author's sheets, see assets/CREDITS.md.
   // 5안 and 6안 each have their own icons, from the author's sheets
   // (tools/cut_assets45.py): the classic game look in assets/map5/icons,
-  // 6안's painted look in assets/map6/icons (6안 took 4안's place, 2026-12-06). Drawn a little smaller than
+  // 6안's painted look in assets/map6/icons (6안 took the gone 4안's place, 2026-12-06). Drawn a little smaller than
   // the first ones: these maps are true to the land, the plain is crowded.
   // Sizes: [width, height] as a castle about 215 wide, kept to each
   // picture's own proportions.

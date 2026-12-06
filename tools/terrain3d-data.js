@@ -1,5 +1,5 @@
-// Heights for the 3D map (js/ui/map3d.js; also tools/terrain3d.html), laid over the
-// fourth painting (assets/map4, 2048 x 2048, drawn on plain latitude and
+// Heights for the 3D map (js/ui/map3d.js), laid over the
+// paintings (assets/map5 and map6, 2048 x 2048, drawn on plain latitude and
 // longitude: S.geoXY in js/data/map.js), so each height sits under its spot of
 // the picture.
 //

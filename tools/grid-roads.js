@@ -30,7 +30,7 @@ const lines = [
   "// run the tool again. sites: new places [name, kind, lat, lon]. roads: [a, b, km,",
   "// roughness (plain-cell cost per km), line as lat, lon, lat, lon, ...]. country: places",
   "// whose city the user named (else the nearest city by road). at: where each place is drawn",
-  "// on 4안 and 5안, the centre of its grid cell [lat, lon].",
+  "// on 5안 and 6안, the centre of its grid cell [lat, lon].",
   "(function () {",
   "  const S = (globalThis.SAM = globalThis.SAM || {});",
   "  S.GRID_ROADS = {",
