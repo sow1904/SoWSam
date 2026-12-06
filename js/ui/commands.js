@@ -49,13 +49,13 @@
   const UNIT_HINT = UI.HELP.units;
 
   const SIMPLE = {
-    train: { title: "훈련", stat: "cmd", counsel: "adviser", score: (o) => S.preview.train(o), run: (o, c) => S.drill(state, o, c), preview: (o) => `훈련 +${S.preview.train(o)}` },
+    train: { title: "훈련", stat: "cmd", counsel: "adviser", score: (o) => S.preview.train(o, state), run: (o, c) => S.drill(state, o, c), preview: (o) => `훈련 +${S.preview.train(o, state)}` },
     woo: {
       title: "회유", stat: "speech", counsel: "adviser", score: (o) => S.wooPreview(o), run: (o, c) => S.woo(state, o, c),
       preview: (o) => `호족 협력 +${S.wooPreview(o)} (금 ${S.COST.woo})`,
     },
     stake: { title: "녹각", stat: "cmd", counsel: "adviser", score: () => 0, run: (o, c) => S.stake(state, o, c), preview: () => `녹각 100 (목재 ${S.STAKES.wood})` },
-    search: { title: "탐색", stat: "wit", counsel: "chancellor", score: (o) => S.searchChance(o), run: (o, c) => S.search(state, o, c), preview: (o) => `인재 발견률 ${S.searchChance(o)}%` },
+    search: { title: "탐색", stat: "wit", counsel: "chancellor", score: (o) => S.searchChance(o, state), run: (o, c) => S.search(state, o, c), preview: (o) => `인재 발견률 ${S.searchChance(o, state)}%` },
   };
 
   function officerPicker(head, desc, list, action, extra, advice) {

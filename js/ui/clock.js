@@ -246,7 +246,7 @@
     const askKey = meF && S.titleName(state, meF.id);
     if (meF && meF.realmAsk && clock.realmAsked !== askKey && !S.spectating(state)) {
       clock.realmAsked = askKey;
-      pause(meF.emperor ? "황제에 올랐습니다. 국호를 고르세요" : "공 작위를 받았습니다. 나라 이름을 고르세요");
+      pause(meF.emperor ? "황제에 올랐습니다. 국호를 고르세요" : `${S.kingWord(state, meF.id)} 작위를 받았습니다. 나라 이름을 고르세요`);
       UI.showRealmPick();
       return;
     }

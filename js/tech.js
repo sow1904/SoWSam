@@ -105,7 +105,8 @@
   };
 
   // Points an officer adds in a month: 지략 for now (a 학식 stat may take over).
-  S.researchPoints = (o, state) => Math.round((10 + o.wit / 3) * (1 + (state ? S.techBonus(state, o.force, "academy") * S.TECH.academy.per : 0)));
+  // The 학문 seats (js/standing.js) speed it too.
+  S.researchPoints = (o, state) => Math.round((10 + o.wit / 3) * (1 + (state ? S.techBonus(state, o.force, "academy") * S.TECH.academy.per + S.officeKind(state, o.force, "study") : 0)));
   S.research = function (state, oid, cid, field) {
     const o = state.officers[oid];
     const c = S.place(state, cid);
