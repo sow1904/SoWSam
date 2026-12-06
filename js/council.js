@@ -24,7 +24,7 @@
   const clamp = S.clamp;
   const fail = (msg) => ({ ok: false, msg });
   const K = S.COUNCIL = {
-    voice: { base: 10, rank: { 1: 30, 2: 20, 3: 10 }, governor: 5, fame: 0.3, speech: 0.2, faction: 20, memorial: 0.5 },
+    voice: { base: 10, seat: [10, 30], governor: 5, fame: 0.3, speech: 0.2, faction: 20, memorial: 0.5 },
     seats: 12, // most councillors heard
     adopt: -0.2, // a computer lord sets out unless support falls below this (his temper moves it)
     temper: { 과감: 0.15, 신중: -0.15, 야심: 0.1 },
@@ -49,9 +49,10 @@
   S.voiceOf = function (state, o, memorial, facs) {
     const V = K.voice;
     const off = S.officeOf(state, o);
-    let v = V.base + (off ? V.rank[off.rank] : S.governs(state, o) ? V.governor : 0) + (o.fame || 0) * V.fame + o.speech * V.speech;
+    let v = V.base + (off ? V.seat[0] + (V.seat[1] - V.seat[0]) * S.seatWeight(state, o) : S.governs(state, o) ? V.governor : 0) + (o.fame || 0) * V.fame + o.speech * V.speech;
     const g = (facs || S.factions(state, o.force)).find((x) => x.members.includes(o));
     if (g) v += g.share * V.faction * (g.leader === o ? 2 : 1);
+    v *= 1 + S.remonstrateOf(state, o); // a 간언 seat (js/standing.js)
     return Math.round(v * (memorial ? V.memorial : 1));
   };
   // [{o, voice, memorial}], loudest first.
@@ -74,7 +75,8 @@
     const a = S.ambitionOf(state, o);
     const f = state.forces[o.force];
     let s = 0.35 * a.land + 0.25 * a.rise * ((q.team || []).includes(o.id) ? 1.5 : 1) - 0.35 * a.safety * (1 + (f.weariness || 0) / 50);
-    s += clamp((q.ratio - 1.3) * o.strat / 100, -0.6, 0.6); // the able read the odds
+    const r = 1 + S.remonstrateOf(state, o); // a 간언 seat weighs them more
+    s += clamp((q.ratio - 1.3) * o.strat / 100 * r, -0.6 * r, 0.6 * r); // the able read the odds
     if (S.hasTrait(o, "과감")) s += 0.2;
     if (S.hasTrait(o, "신중")) s -= 0.2;
     if (q.foe) {

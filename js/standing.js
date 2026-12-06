@@ -22,8 +22,9 @@
   const fail = (msg) => ({ ok: false, msg });
   const ST = S.STANDING = {
     worth: { merit: 6, meritMax: 300 }, // worth = fame + merit / 6 (merit counted up to 300)
-    expect: [80, 65, 50], // worth needed at least to expect a seat of rank 1, 2, 3
-    rankValue: { 1: 3, 2: 2, 3: 1 }, governorValue: 1,
+    // Worth needed at least to expect a seat: low .. high, the highest seat
+    // of the force needing the most.
+    expect: [50, 80], governorValue: 1,
     drift: 0.15, // share of the way to its mark contentment moves each month
     merit: { work: 1, post: 1, office: 2, governor: 1, capture: 10, lead: 1.5, decisive: 15 },
     fame: { capture: 2, captureMen: 1, decisive: 5, decisiveMen: 2, beaten: 3 },
@@ -37,25 +38,100 @@
   // How far off (as a share) a counsellor's judgement may be.
   S.counselBlur = (o, key) => Math.max(0, 100 - (key === "adviser" ? o.strat : o.pol)) / 100 * ST.counsel.blur;
 
-  // Seats at court. min: cities the force needs before the seat opens.
-  // 장사 and 군사 are every force's, whatever its ruler's title (js/titles.js);
-  // for the player they also counsel on commands (js/ui/commands.js).
-  S.OFFICES = [
-    { key: "chancellor", name: "장사", role: "내정", rank: 1, min: 1, stat: (o) => o.pol,
-      help: "수도로 오는 상납 금이 정치에 비례해 늘어납니다(정치 90이면 9%). 플레이어 세력이면 인사·경제 명령에서 실행할 무장을 추천합니다." },
-    { key: "marshal", name: "대장군", role: "군권", rank: 1, min: 2, stat: (o) => Math.round(o.cmd * 0.6 + o.war * 0.2 + o.strat * 0.2),
-      help: "수도에 있으면 원정과 맞대응 주력군을 앞장서 이끕니다." },
-    { key: "adviser", name: "군사", role: "작전", rank: 2, min: 1, stat: (o) => o.strat,
-      help: "원정을 정할 때 군략이 높을수록 이길 수 있는 싸움을 더 잘 알아봅니다. 원정에 함께 나섭니다. 플레이어 세력이면 군사·계략·외교 명령에서 실행할 무장을 추천합니다." },
-    { key: "secretary", name: "상서령", role: "인사", rank: 2, min: 6, stat: (o) => Math.round((o.pol + o.wit) / 2),
-      help: "사람을 고르게 써서 세력 무장들의 만족이 오릅니다." },
-    { key: "envoy", name: "대홍려", role: "외교·첩보", rank: 2, min: 6, stat: (o) => Math.round((o.speech + o.wit) / 2),
-      help: "적군이 다가온다는 소식이 며칠 더 빨리 들어옵니다." },
-    { key: "front", name: "전장군", role: "출정", rank: 3, min: 2, stat: (o) => Math.round((o.cmd + o.war) / 2), help: "원정에 앞장섭니다." },
-    { key: "rear", name: "후장군", role: "출정", rank: 3, min: 8, stat: (o) => Math.round((o.cmd + o.war) / 2), help: "원정에 앞장섭니다." },
-    { key: "left", name: "좌장군", role: "출정", rank: 3, min: 14, stat: (o) => Math.round((o.cmd + o.war) / 2), help: "원정에 앞장섭니다." },
-    { key: "right", name: "우장군", role: "출정", rank: 3, min: 20, stat: (o) => Math.round((o.cmd + o.war) / 2), help: "원정에 앞장섭니다." },
+  // Seats at court. Two are every force's, whatever its ruler's title
+  // (js/titles.js): 장사 and 군사, who also counsel the player on commands
+  // (js/ui/commands.js). The rest open with the ruler's title: each title
+  // its own (TITLE_SEATS), and a higher title all those below it too.
+  // why: the user's design (sheet 「SoWSam 관직」, docs/redesign.md 9-10):
+  // 8 seats for 황제 and 왕/공, 6 for each title below; each seat does the
+  // work its name did (the effects are the user's pick of Claude's plan).
+  //
+  // Each seat does one kind of work (OFFICE_KINDS). What a seat adds:
+  //   cap × tier/8 × (ability − 50)/50   (nothing below 50)
+  // tier: the title's step, 1 (군수) .. 8 (황제). Seats of one kind add up
+  // to the kind's cap, but for the kinds of war (best) only the strongest
+  // seat counts, and their caps are half of the first plan: the greatest
+  // force already holds the most seats, and battle is where that would tell
+  // most (a cautious choice; the 191 simulations swing too much by seed to
+  // show a clear lean either way). 군권 sets who leads.
+  const K = S.OFFICE_KINDS = {
+    treasury: { by: "정치", name: "재정", cap: 0.10, stat: (o) => o.pol, help: (v) => `수도로 오는 상납 금 +${pct(v)}` },
+    farm: { by: "정치", name: "농정", cap: 0.08, stat: (o) => o.pol, help: (v) => `가을 수확 +${pct(v)}` },
+    staff: { by: "정치·지략", name: "인사", cap: 9, stat: (o) => Math.round((o.pol + o.wit) / 2), help: (v) => `세력 무장들의 만족 +${num(v)}` },
+    talent: { by: "지략·언변", name: "인재", cap: 10, stat: (o) => Math.round((o.wit + o.speech) / 2), help: (v) => `탐색·등용 성공률 +${num(v)}%p` },
+    audit: { by: "정치·지략", name: "감찰", cap: 0.25, stat: (o) => Math.round((o.pol + o.wit) / 2), help: (v) => `충성 하락과 태수 반란 위험 −${pct(v)}` },
+    remonstrate: { by: "지략", name: "간언", cap: 0.5, stat: (o) => o.wit, help: (v) => `조정 회의에서 맡은 사람의 목소리 +${pct(v)}, 승산을 그만큼 더 무겁게 따짐` },
+    diplomacy: { by: "언변", name: "외교", cap: 10, stat: (o) => o.speech, help: (v) => `동맹·포로 교환 사자 성공률 +${num(v)}%p` },
+    intel: { by: "언변·지략", name: "첩보", cap: 6, stat: (o) => Math.round((o.speech + o.wit) / 2), help: (v) => `적군이 다가온다는 소식이 ${num(v)}일 빨리` },
+    secret: { by: "지략·모략", name: "기밀", cap: 10, stat: (o) => Math.round((o.wit + o.plot) / 2), help: (v) => `유언·이간 성공률 +${num(v)}%p, 적의 유언·이간 −${num(v)}%p` },
+    study: { by: "지략", name: "학문", cap: 0.15, stat: (o) => o.wit, help: (v) => `연구 진척 +${pct(v)}` },
+    command: { by: "용병·무력·군략", name: "군권", cap: 0, stat: (o) => Math.round(o.cmd * 0.6 + o.war * 0.2 + o.strat * 0.2), help: () => "수도에 있으면 원정과 맞대응 주력군을 앞장서 이끕니다(높은 자리가 먼저)" },
+    strategy: { by: "군략", name: "작전", cap: 0.1, stat: (o) => o.strat, help: (v) => `원정을 정할 때 승산 기준 −${num(v, 2)}` },
+    van: { best: true, by: "무력", name: "선봉", cap: 0.05, stat: (o) => o.war, help: (v) => `원정에 함께 나서고, 함께 나선 군의 공격 +${pct(v)}` },
+    guard: { best: true, by: "용병", name: "수비", cap: 0.08, stat: (o) => o.cmd, help: (v) => `수도와 군단 치소의 수비 +${pct(v)}` },
+    troops: { best: true, by: "용병", name: "병사", cap: 0.08, stat: (o) => o.cmd, help: (v) => `징병 인원과 훈련 +${pct(v)}` },
+    suppress: { best: true, by: "무력", name: "토벌", cap: 0.10, stat: (o) => o.war, help: (v) => `반란으로 갈라져 나간 세력과의 공성 +${pct(v)}, 이웃의 국경 습격 −${pct(v)}` },
+  };
+  function pct(v) { return `${Math.round(v * 1000) / 10}%`; }
+  function num(v, d) { const m = Math.pow(10, d || 1); return `${Math.round(v * m) / m}`; }
+  // Title → its step. 황제 (f.emperor) is 8.
+  S.TITLE_TIER = { noble: 1, lord: 2, governor: 2, general: 3, marshal: 4, sima: 5, chancellor: 6, king: 7, emperor: 8 };
+  S.TITLE_LABEL = { emperor: "황제", king: "왕/공", chancellor: "승상", sima: "대사마", marshal: "대장군", general: "표기장군", governor: "주목/열후", noble: "군수" };
+  // [title, [문관 key, name, kind]..., [무관 key, name, kind]...], highest seat first.
+  // pre: named as a title is, so written with the realm before it (위(魏) 대사마).
+  const TITLE_SEATS = [
+    ["emperor", [["seungsang", "승상", "treasury", 1], ["roksangseo", "녹상서사", "staff"], ["gwangnokhun", "광록훈", "talent"], ["daehongryeo", "대홍려", "diplomacy"]],
+      [["daesama", "대사마", "command", 1], ["daejanggun", "대장군", "command", 1], ["pyogi", "표기장군", "van", 1], ["wijanggun", "위장군", "guard"]]],
+    ["king", [["nangjungryeong", "낭중령", "talent"], ["bokya", "복야", "staff"], ["daenong", "대농", "farm"], ["sama", "사마", "troops"]],
+      [["jeonjanggun", "전장군", "van"], ["hujanggun", "후장군", "guard"], ["jwajanggun", "좌장군", "van"], ["ujanggun", "우장군", "suppress"]]],
+    ["chancellor", [["sangseoryeong", "상서령", "staff"], ["jungseoryeong", "중서령", "secret"], ["taesaryeong", "태사령", "study"]],
+      [["ikgun", "익군장군", "van"], ["gunsajanggun", "군사장군", "strategy"], ["anhan", "안한장군", "suppress"]]],
+    ["sima", [["sijung", "시중", "secret"], ["sangseobokya", "상서복야", "staff"], ["geupsajung", "급사중", "remonstrate"]],
+      [["doho", "도호장군", "suppress"], ["boguk", "보국장군", "guard"], ["yeonggun", "영군장군", "troops"]]],
+    ["marshal", [["hwangmun", "황문시랑", "intel"], ["jongsa", "종사중랑", "strategy"], ["taejung", "태중대부", "diplomacy"]],
+      [["jinwi", "진위장군", "van"], ["geonwi", "건위장군", "troops"], ["bunwi", "분위장군", "suppress"]]],
+    ["general", [["eosa", "어사중승", "audit"], ["sangi", "산기시랑", "remonstrate"], ["ganui", "간의대부", "diplomacy"]],
+      [["tanggu", "탕구장군", "suppress"], ["paro", "파로장군", "van"], ["toyeok", "토역장군", "troops"]]],
+    ["governor", [["byeolga", "별가", "treasury"], ["chijung", "치중", "staff"], ["bujo", "부조", "farm"]],
+      [["amun", "아문장군", "guard"], ["pyeon", "편장군", "van"], ["bi", "비장군", "troops"]]],
+    ["noble", [["jubu", "주부", "treasury"], ["seojwa", "서좌", "staff"], ["gisil", "기실", "study"]],
+      [["geonmu", "건무교위", "troops"], ["bunmu", "분무교위", "van"], ["pajeok", "파적교위", "suppress"]]],
   ];
+  S.OFFICES = [
+    { key: "chancellor", name: "장사", role: "내정", common: true, top: 0.85, min: 1, stat: (o) => o.pol,
+      help: "수도로 오는 상납 금이 정치에 비례해 늘어납니다(정치 90이면 9%). 플레이어 세력이면 인사·경제 명령에서 실행할 무장을 추천합니다." },
+    { key: "adviser", name: "군사", role: "작전", common: true, top: 0.6, min: 1, stat: (o) => o.strat,
+      help: "원정을 정할 때 군략이 높을수록 이길 수 있는 싸움을 더 잘 알아봅니다. 원정에 함께 나섭니다. 플레이어 세력이면 군사·계략·외교 명령에서 실행할 무장을 추천합니다." },
+  ];
+  for (const [title, civil, military] of TITLE_SEATS) {
+    const tier = S.TITLE_TIER[title];
+    const rows = Math.max(civil.length, military.length);
+    [civil, military].forEach((list, side) => list.forEach(([key, name, kind, pre], i) => {
+      const k = K[kind];
+      S.OFFICES.push({ key, name, kind, title, tier, side: side ? "무관" : "문관", pre: !!pre, role: k.name,
+        value: tier + (rows - i) / (rows + 1), stat: k.stat, help: k.cap ? `${k.help(k.cap * tier / 8)} (최대, 능력 100일 때)` : k.help() });
+    }));
+  }
+  // Seats of forces saved before the title seats (kept by kind).
+  const OLD_SEATS = { marshal: "command", secretary: "staff", envoy: "intel", front: "van", rear: "van", left: "van", right: "van" };
+  // The force's step on the ladder of titles.
+  S.forceTier = (state, fid) => {
+    const f = state.forces[fid];
+    return !f ? 0 : f.emperor ? 8 : S.TITLE_TIER[f.title || "noble"] || 1;
+  };
+  // What a seat is worth (to merit, contentment and the council): its step
+  // and its place in it; 장사 and 군사 stand with the force's highest seats.
+  S.offValue = (state, fid, off) => (off.common ? S.forceTier(state, fid) + off.top : off.value);
+  // 품: 1 (황제's seats) .. 8 (군수's).
+  S.officeGrade = (state, fid, off) => 9 - (off.common ? S.forceTier(state, fid) : off.tier);
+  // A seat's name in this force: 승상, 대사마, 대장군 and 표기장군 carry the
+  // realm, since they are titles too (위(魏) 표기장군).
+  S.officeName = function (state, fid, off) {
+    if (!off || !off.pre || !fid || !state.forces[fid]) return off ? off.name : "";
+    const f = state.forces[fid];
+    const realm = f.dynasty || f.realm || (S.dynastyName ? S.dynastyName(state, fid) : "");
+    return realm ? `${realm} ${off.name}` : off.name;
+  };
   const OFF = Object.fromEntries(S.OFFICES.map((x) => [x.key, x]));
   S.officeDef = (key) => OFF[key] || null;
   S.AMBITIONS = { rise: "출세", land: "영토", safety: "안위", han: "한조", house: "가문" };
@@ -109,7 +185,29 @@
 
   // ---------- offices ----------
   S.officesOf = (state, fid) => (state.forces[fid] && (state.forces[fid].offices = state.forces[fid].offices || {})) || {};
-  S.openSeats = (state, fid) => S.OFFICES.filter((x) => S.citiesOf(state, fid).length >= x.min);
+  S.openSeats = function (state, fid) {
+    if (!state.forces[fid]) return [];
+    const tier = S.forceTier(state, fid);
+    const n = S.citiesOf(state, fid).length;
+    return S.OFFICES.filter((x) => (x.common ? n >= x.min : x.tier <= tier));
+  };
+  // What fid's held seats of one kind add up to (see OFFICE_KINDS), leaving
+  // out skip's seat. ids: only seats whose holders are among these.
+  S.officeKind = function (state, fid, kind, skip, ids) {
+    const k = K[kind];
+    if (!fid || !k || !state.forces[fid]) return 0;
+    const offs = S.officesOf(state, fid);
+    let v = 0;
+    for (const key in offs) {
+      const off = OFF[key];
+      if (!off || off.kind !== kind) continue;
+      const o = S.holder(state, fid, key);
+      if (!o || o === skip || (ids && !ids.includes(o.id))) continue;
+      const x = k.cap * off.tier / 8 * clamp((off.stat(o) - 50) / 50, 0, 1);
+      v = k.best ? Math.max(v, x) : v + x;
+    }
+    return Math.min(k.cap, v);
+  };
   S.holder = function (state, fid, key) {
     const id = S.officesOf(state, fid)[key];
     const o = id && state.officers[id];
@@ -128,10 +226,10 @@
     if (!c || c.owner !== o.force || S.capitalOf(state, o.force) === c.id) return null;
     return S.cityHead(state, c) === o ? c : null;
   };
-  // The value of the seat he holds now (a governor counts as rank 3).
+  // The value of the seat he holds now (a governor counts as the lowest).
   S.seatValue = function (state, o) {
     const off = S.officeOf(state, o);
-    if (off) return ST.rankValue[off.rank];
+    if (off) return S.offValue(state, o.force, off);
     return S.governs(state, o) ? ST.governorValue : 0;
   };
   // The value of the seat he thinks he has earned: the seats of his force,
@@ -143,21 +241,21 @@
     const m = expectMemo.get(f);
     const day = S.today(state);
     if (m && m.day === day) return m.map;
-    const seats = { 3: 0, 2: 0, 1: 0 };
-    for (const x of S.openSeats(state, fid)) seats[ST.rankValue[x.rank]]++;
-    seats[1] += Math.max(0, S.citiesOf(state, fid).length - 1); // governors
+    const seats = S.openSeats(state, fid).map((x) => S.offValue(state, fid, x));
+    for (let n = S.citiesOf(state, fid).length - 1; n > 0; n--) seats.push(ST.governorValue);
+    seats.sort((a, b) => b - a);
+    const top = seats[0] || 1;
+    // Worth needed for a seat of value v: the force's highest needs the most.
+    const need = (v) => ST.expect[0] + (ST.expect[1] - ST.expect[0]) * (top > ST.governorValue ? (v - ST.governorValue) / (top - ST.governorValue) : 1);
     const men = S.officersOf(state, fid).filter((o) => !S.isRuler(state, o)).sort((a, b) => S.worthOf(b) - S.worthOf(a));
     const map = {};
     let i = 0;
-    for (const v of [3, 2, 1]) {
-      for (let n = 0; n < seats[v] && i < men.length; i++) {
-        const o = men[i];
-        // Too little worth for this rank: he may still expect a lower one.
-        const lv = S.worthOf(o) >= ST.expect[0] ? 3 : S.worthOf(o) >= ST.expect[1] ? 2 : S.worthOf(o) >= ST.expect[2] ? 1 : 0;
-        if (lv < v) break;
-        map[o.id] = v;
-        n++;
-      }
+    for (const v of seats) {
+      if (i >= men.length) break;
+      // Too little worth for this seat: he may still expect a lower one.
+      if (S.worthOf(men[i]) < need(v)) continue;
+      map[men[i].id] = v;
+      i++;
     }
     expectMemo.set(f, { day, map });
     return map;
@@ -191,7 +289,7 @@
     if (old) vacate(state, fid, old.key);
     offs[key] = o.id;
     // One who gave up a seat for this one: the one pushed out may take it.
-    if (prev && prev !== o && old && OFF[old.key] && S.citiesOf(state, fid).length >= OFF[old.key].min) offs[old.key] = prev.id;
+    if (prev && prev !== o && old && OFF[old.key] && S.openSeats(state, fid).includes(OFF[old.key])) offs[old.key] = prev.id;
     return prev && prev !== o ? prev : null;
   }
   // The ruler appoints o to key (by: "ai" | "player" | "ask").
@@ -199,8 +297,9 @@
     const o = state.officers[oid];
     const off = OFF[key];
     if (!off || !o || o.status !== "serving" || o.force !== fid || S.isRuler(state, o)) return fail("임명할 수 없습니다.");
-    if (!S.openSeats(state, fid).includes(off)) return fail(`${off.name} 자리는 도시가 ${off.min}개 이상이어야 열립니다.`);
-    if (S.holder(state, fid, key) === o) return fail(`${S.josa(o.name, "은", "는")} 이미 ${off.name}입니다.`);
+    const name = S.officeName(state, fid, off);
+    if (!S.openSeats(state, fid).includes(off)) return fail(off.common ? `${name} 자리는 도시가 ${off.min}개 이상이어야 열립니다.` : `${name} 자리는 ${S.TITLE_LABEL[off.title]} 작위부터 열립니다.`);
+    if (S.holder(state, fid, key) === o) return fail(`${S.josa(o.name, "은", "는")} 이미 ${name}입니다.`);
     const r = rulerOf(state, fid);
     const before = S.seatValue(state, o);
     const pushed = seat(state, fid, key, o);
@@ -209,7 +308,7 @@
       S.opAdd(pushed, r, ST.op.pushed);
       pushed.content = clamp((pushed.content ?? 50) - 10, 0, 100);
     }
-    return { ok: true, pushed, msg: `${S.josa(o.name, "을", "를")} ${off.name}에 임명했습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 자리에서 물러나 불만을 품습니다.` : "") };
+    return { ok: true, pushed, msg: `${S.josa(o.name, "을", "를")} ${name}에 임명했습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 자리에서 물러나 불만을 품습니다.` : "") };
   };
   S.dismiss = function (state, fid, key) {
     const o = S.holder(state, fid, key);
@@ -217,12 +316,13 @@
     vacate(state, fid, key);
     S.opAdd(o, rulerOf(state, fid), ST.op.dismissed);
     o.content = clamp((o.content ?? 50) - 12, 0, 100);
-    return { ok: true, msg: `${S.josa(o.name, "을", "를")} ${OFF[key].name}에서 파면했습니다. 그는 불만을 품습니다.` };
+    return { ok: true, msg: `${S.josa(o.name, "을", "를")} ${S.officeName(state, fid, OFF[key])}에서 파면했습니다. 그는 불만을 품습니다.` };
   };
-  // A computer ruler fills each empty seat with the fittest man.
+  // A computer ruler fills each empty seat with the fittest man, the highest seats first.
   S.fillSeats = function (state, fid) {
     const out = [];
-    for (const off of S.openSeats(state, fid)) {
+    const open = S.openSeats(state, fid).slice().sort((a, b) => S.offValue(state, fid, b) - S.offValue(state, fid, a));
+    for (const off of open) {
       if (S.holder(state, fid, off.key)) continue;
       const pick = S.officeCandidates(state, fid, off.key).find((o) => !S.officeOf(state, o));
       if (!pick) continue;
@@ -236,27 +336,57 @@
   // force grown too small.
   function tidySeats(state, fid) {
     const offs = S.officesOf(state, fid);
-    const open = new Set(S.openSeats(state, fid).map((x) => x.key));
+    const openList = S.openSeats(state, fid);
+    // An old save's seat: its holder takes the highest empty seat of its kind.
+    for (const k of Object.keys(offs)) {
+      if (!OLD_SEATS[k]) continue;
+      const id = offs[k];
+      delete offs[k];
+      const o = state.officers[id];
+      if (!o || o.status !== "serving" || o.force !== fid || S.officeOf(state, o)) continue;
+      const to = openList.filter((x) => x.kind === OLD_SEATS[k] && !offs[x.key]).sort((a, b) => b.value - a.value)[0];
+      if (to) offs[to.key] = id;
+    }
+    const open = new Set(openList.map((x) => x.key));
     for (const k of Object.keys(offs)) if (!open.has(k) || !S.holder(state, fid, k)) delete offs[k];
   }
 
   // ---------- effects of offices ----------
-  // Ordering for those who lead an army out: the 대장군 first, then the 군사
-  // and the generals.
+  // Ordering for those who lead an army out: the 군권 seats first (the
+  // highest leads), then the 군사, then the 선봉 seats.
   S.leadScore = function (state, o) {
     const off = S.officeOf(state, o);
-    const lift = !off ? 0 : off.key === "marshal" ? 1000 : off.key === "adviser" ? 400 : off.rank === 3 ? 200 : 0;
+    const lift = !off ? 0 : off.kind === "command" ? 1000 + off.value * 10 : off.key === "adviser" ? 400 : off.kind === "van" ? 200 + off.value : 0;
     return o.cmd + o.war + lift;
   };
   // Days sooner the news of an army reaches fid.
-  S.spyEdge = function (state, fid) {
-    const o = fid && S.holder(state, fid, "envoy");
-    return o ? clamp(Math.round((OFF.envoy.stat(o) - 50) / 8), 0, 6) : 0;
-  };
-  // Lighter odds a 군사 grants when choosing a war.
+  S.spyEdge = (state, fid) => Math.round(S.officeKind(state, fid, "intel"));
+  // Lighter odds a 군사 and the 작전 seats grant when choosing a war.
   S.adviserEdge = function (state, fid) {
     const o = fid && S.holder(state, fid, "adviser");
-    return o ? clamp((o.strat - 60) / 400, 0, 0.1) : 0;
+    return Math.min(0.15, (o ? clamp((o.strat - 60) / 400, 0, 0.1) : 0) + S.officeKind(state, fid, "strategy"));
+  };
+  // What o's own 간언 seat gives him in council (0 if he holds none).
+  S.remonstrateOf = function (state, o) {
+    const off = S.officeOf(state, o);
+    if (!off || off.kind !== "remonstrate") return 0;
+    return K.remonstrate.cap * off.tier / 8 * clamp((off.stat(o) - 50) / 50, 0, 1);
+  };
+  // A seat's weight in council, 0 (the lowest) .. 1 (the force's highest).
+  S.seatWeight = function (state, o) {
+    const v = S.seatValue(state, o);
+    if (!v) return 0;
+    const top = S.forceTier(state, o.force) + 0.85;
+    return clamp((v - ST.governorValue) / Math.max(0.5, top - ST.governorValue), 0, 1);
+  };
+  // The 선봉 seats among an army's officers: its attack is this much stronger.
+  S.vanEdge = (state, fid, ids) => S.officeKind(state, fid, "van", null, ids || []);
+  // A city's defenders at the capital or a 군단 seat: the 수비 seats.
+  S.guardEdge = (state, c) => (c && c.owner && S.isSeatCity && S.isSeatCity(state, c) ? S.officeKind(state, c.owner, "guard") : 0);
+  // Against a force that split off from one's own (rebels): the 토벌 seats.
+  S.suppressEdge = function (state, fid, foe) {
+    const a = state.forces[fid], b = state.forces[foe];
+    return a && b && (b.from === fid || a.from === foe) ? S.officeKind(state, fid, "suppress") : 0;
   };
 
   // ---------- contentment ----------
@@ -278,9 +408,8 @@
     if (f.emperor) v -= a.han * 10;
     // 가문: kin of the lord.
     if (r && kinOf(o, r)) v += a.house * 8;
-    // A fair 상서령.
-    const sec = S.holder(state, o.force, "secretary");
-    if (sec && sec !== o) v += clamp((OFF.secretary.stat(sec) - 50) / 5, 0, 9);
+    // Fair hands at the 인사 seats.
+    v += S.officeKind(state, o.force, "staff", o);
     return clamp(Math.round(v), 0, 100);
   };
   S.contentLabel = (v) => (v >= 70 ? "만족" : v >= 45 ? "보통" : v >= 25 ? "불만" : "격분");
@@ -348,12 +477,13 @@
     const have = S.seatValue(state, o);
     if (want <= have) return null;
     const mine = S.officeOf(state, o);
-    const seats = S.openSeats(state, o.force).filter((x) => ST.rankValue[x.rank] > have && ST.rankValue[x.rank] <= want && x !== mine);
+    const val = (x) => S.offValue(state, o.force, x);
+    const seats = S.openSeats(state, o.force).filter((x) => val(x) > have && val(x) <= want && x !== mine);
     let best = null;
     for (const x of seats) {
       const h = S.holder(state, o.force, x.key);
       if (h && S.worthOf(h) >= S.worthOf(o) * 0.9) continue;
-      const v = ST.rankValue[x.rank] * 100 + x.stat(o);
+      const v = val(x) * 100 + x.stat(o);
       if (!best || v > best.v) best = { off: x, holder: h, v };
     }
     return best;
@@ -375,7 +505,7 @@
     if (!yes) {
       S.opAdd(o, r, ST.op.refused);
       o.content = clamp((o.content ?? 50) - 8, 0, 100);
-      return { ok: true, msg: `${o.name}의 ${off.name} 요구를 물리쳤습니다. 그는 불만을 품습니다.` };
+      return { ok: true, msg: `${o.name}의 ${S.officeName(state, fid, off)} 요구를 물리쳤습니다. 그는 불만을 품습니다.` };
     }
     const res = S.appoint(state, fid, key, o.id);
     if (!res.ok) return res;
@@ -411,15 +541,16 @@
       if (f.sizeLog.length > 12) f.sizeLog.shift();
       if (f.id !== player && !S.rulerAway(state, f.id)) {
         for (const [off, o] of S.fillSeats(state, f.id)) {
-          if (f.id === state.playerForce) S.addLog(state, `${S.josa(o.name, "이", "가")} ${off.name}에 올랐습니다.`, "strife");
+          if (f.id === state.playerForce) S.addLog(state, `${S.josa(o.name, "이", "가")} ${S.officeName(state, f.id, off)}에 올랐습니다.`, "strife");
         }
       }
-      // 승상: more gold reaches the capital.
+      // 장사 and the 재정 seats: more gold reaches the capital.
       const ch = S.holder(state, f.id, "chancellor");
       const capId = S.capitalOf(state, f.id);
-      if (ch && capId) {
+      const share = (ch ? OFF.chancellor.stat(ch) / 1000 : 0) + S.officeKind(state, f.id, "treasury");
+      if (share && capId) {
         const sent = S.citiesOf(state, f.id).reduce((s, c) => s + ((c.sent && c.sent.gold) || 0), 0);
-        state.cities[capId].gold += Math.round(sent * OFF.chancellor.stat(ch) / 1000);
+        state.cities[capId].gold += Math.round(sent * share);
       }
     }
     for (const o of Object.values(state.officers)) {
@@ -449,15 +580,15 @@
         state.askSeq = (state.askSeq || 0) + 1;
         state.officeAsks.push({ id: state.askSeq, fid, oid: o.id, key: want.off.key, until: t + A.answer });
         o.askAt = t;
-        S.addLog(state, `${S.josa(o.name, "이", "가")} ${want.off.name} 자리를 청합니다.`, "warn");
+        S.addLog(state, `${S.josa(o.name, "이", "가")} ${S.officeName(state, fid, want.off)} 자리를 청합니다.`, "warn");
         continue;
       }
       const yes = S.grantAsk(state, fid, o, want.off.key);
       const pushed = want.holder;
       settleAsk(state, fid, o, want.off.key, yes);
       S.addLog(state, yes
-        ? `${S.forceName(state, fid)}: ${S.josa(o.name, "이", "가")} ${want.off.name} 자리를 청해 ${S.josa(r.name, "이", "가")} 받아들였습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 밀려났습니다.` : "")
-        : `${S.forceName(state, fid)}: ${S.josa(o.name, "이", "가")} ${want.off.name} 자리를 청했으나 ${S.josa(r.name, "이", "가")} 물리쳤습니다.`, mineLog(state, fid));
+        ? `${S.forceName(state, fid)}: ${S.josa(o.name, "이", "가")} ${S.officeName(state, fid, want.off)} 자리를 청해 ${S.josa(r.name, "이", "가")} 받아들였습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 밀려났습니다.` : "")
+        : `${S.forceName(state, fid)}: ${S.josa(o.name, "이", "가")} ${S.officeName(state, fid, want.off)} 자리를 청했으나 ${S.josa(r.name, "이", "가")} 물리쳤습니다.`, mineLog(state, fid));
     }
   };
 })(globalThis.SAM = globalThis.SAM || {});

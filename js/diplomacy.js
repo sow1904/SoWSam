@@ -122,7 +122,7 @@
     if (!ask) return give.length || gold ? 95 : 0;
     const ratio = (offer * (0.8 + speech / 250)) / ask;
     if (ratio < 0.4) return 0;
-    return clamp(Math.round(35 + (ratio - 1) * 110 + (S.rel(state, from, to) - 50) * 0.5 + speech * 0.2), 0, 95);
+    return clamp(Math.round(35 + (ratio - 1) * 110 + (S.rel(state, from, to) - 50) * 0.5 + speech * 0.2 + S.officeKind(state, from, "diplomacy")), 0, 95);
   };
   const alive = (state, f) => state.forces[f] && state.forces[f].alive;
   const others = (state, a, b) => Object.keys(state.forces).filter((f) => f !== a && f !== b && alive(state, f));
@@ -148,7 +148,7 @@
     const mine = S.forcePower(state, from);
     const theirs = S.forcePower(state, to) || 1;
     const near = S.touches(state, from, to);
-    let p = 10 + speech / 3 + (rel - 50) * 0.6 + S.pactTermMod(months) + (renew ? 10 : 0);
+    let p = 10 + speech / 3 + (rel - 50) * 0.6 + S.pactTermMod(months) + (renew ? 10 : 0) + S.officeKind(state, from, "diplomacy"); // 외교 seats
     if (mine >= theirs) p += 10; // a strong friend is worth having
     if (state.forces[to].weariness > 30) p += 10;
     if (near && theirs > mine * 1.5) p -= 25; // they would rather conquer

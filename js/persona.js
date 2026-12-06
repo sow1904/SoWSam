@@ -230,7 +230,7 @@
     if (!underLord(state, o)) return [];
     const have = S.seatValue(state, o);
     const mine = S.officeOf(state, o);
-    return S.openSeats(state, o.force).filter((x) => S.STANDING.rankValue[x.rank] > have && x !== mine);
+    return S.openSeats(state, o.force).filter((x) => S.offValue(state, o.force, x) > have && x !== mine);
   };
   S.pAskSeat = function (state, key) {
     const o = S.playerChar(state);
@@ -248,8 +248,8 @@
     spend(state, o);
     if (!res.ok) return res;
     return { ok: true, msg: yes
-      ? `${S.josa(r.name, "이", "가")} 청을 받아들여 ${S.josa(off.name, "이", "가")} 되었습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 밀려나 원망합니다.` : "")
-      : `${S.josa(r.name, "이", "가")} ${off.name} 청을 물리쳤습니다. 만족이 떨어졌습니다.` };
+      ? `${S.josa(r.name, "이", "가")} 청을 받아들여 ${S.josa(S.officeName(state, o.force, off), "이", "가")} 되었습니다.` + (pushed ? ` ${S.josa(pushed.name, "은", "는")} 밀려나 원망합니다.` : "")
+      : `${S.josa(r.name, "이", "가")} ${S.officeName(state, o.force, off)} 청을 물리쳤습니다. 만족이 떨어졌습니다.` };
   };
 
   // 부임 청원: to head a city of his lord's (not the capital), or to come back to the capital.

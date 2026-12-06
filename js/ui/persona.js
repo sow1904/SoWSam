@@ -24,7 +24,7 @@
     const off = S.officeOf(state, o);
     const gov = S.governs(state, o);
     if (role === "returning") return `${S.forceName(state, o.force)} 군주 · 귀환 중 (${o.homeBy - S.today(state)}일 남음)`;
-    return `${S.forceName(state, o.force)} ${role === "ruler" ? "군주" : off ? off.name : gov ? `${gov.name} 태수` : role === "court" ? "조정" : "장수"} · ${where}`;
+    return `${S.forceName(state, o.force)} ${role === "ruler" ? "군주" : off ? S.officeName(state, o.force, off) : gov ? `${gov.name} 태수` : role === "court" ? "조정" : "장수"} · ${where}`;
   };
 
   UI.showPersona = function () {
@@ -41,7 +41,7 @@
       `<div class="otable"><table><tr>${UI.abilityHead()}<th>명성</th><th>공적</th><th>만족</th><th>충성</th><th>야망</th></tr>` +
       `<tr>${UI.abilityCells(o)}<td>${o.fame || 0}</td><td>${o.merit || 0}</td><td>${o.content == null ? "-" : o.content}</td><td>${o.status === "serving" && !S.isRuler(state, o) ? o.loyalty : "-"}</td><td>${S.ambitionLabels(state, o).join(" ") || "-"}</td></tr></table></div>` +
       (S.traitsOf(o).length || S.skillsOf(o).length ? `<p>${UI.traitTags(o)} ${UI.skillTags(o)}</p>` : "") +
-      (r && r !== o ? `<p>주군 <b>${r.name}</b> · 주군이 나를 보는 의견 <b>${UI.signed(S.opinion(state, r, o))}</b> · 내가 주군을 보는 의견 ${UI.signed(S.opinion(state, o, r))}${off ? ` · 관직 <b>${off.name}</b>` : ""}</p>` : "") +
+      (r && r !== o ? `<p>주군 <b>${r.name}</b> · 주군이 나를 보는 의견 <b>${UI.signed(S.opinion(state, r, o))}</b> · 내가 주군을 보는 의견 ${UI.signed(S.opinion(state, o, r))}${off ? ` · 관직 <b>${S.officeName(state, o.force, off)}</b>` : ""}</p>` : "") +
       `<p class="hint">${block ? `이번 달 행동: ${block}` : "이번 달 행동: 한 가지를 할 수 있습니다. (조정 성향과 다스리는 방식은 언제든 바꿉니다.)"}</p>`;
 
     if (role === "ruler") {
@@ -86,7 +86,7 @@
       if (seats.length) {
         html += row("관직 청원", sel("seat", seats.map((x) => {
           const h = S.holder(state, o.force, x.key);
-          return [x.key, `${x.name} (${x.rank}품${h ? `, 지금 ${h.name}` : ", 빈자리"}${S.grantAsk(state, o.force, o, x.key) ? ", 받아들일 듯" : ""})`];
+          return [x.key, `${S.officeName(state, o.force, x)} (${S.officeGrade(state, o.force, x)}품 ${x.role}${h ? `, 지금 ${h.name}` : ", 빈자리"}${S.grantAsk(state, o.force, o, x.key) ? ", 받아들일 듯" : ""})`];
         })) + go("seat", "청한다"), "거절당하면 만족이 떨어지고 한동안 다시 청할 수 없습니다.");
       }
       const posts = S.postsToAsk(state);
@@ -159,7 +159,7 @@
       if (o.status === "free") return "재야";
       if (S.isRuler(state, o)) return "<b>군주</b>";
       const off = S.officeOf(state, o);
-      if (off) return off.name;
+      if (off) return S.officeName(state, fid, off);
       const g = S.governs(state, o);
       return g ? `${g.name} 태수` : o.city === S.capitalOf(state, fid) ? "조정" : "장수";
     };

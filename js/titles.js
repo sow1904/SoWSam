@@ -6,14 +6,17 @@
 // Once the Han is gone, a ruler takes each title himself (자칭) the moment
 // he meets its terms.
 //
-//   제후      everyone at first
+//   군수      everyone at first
 //   열후      5 cities or more, with no whole province (주)
 //   주목      a whole province
 //   표기장군  2 whole provinces, or 10 cities
 //   대장군    3 whole provinces, or 15 cities
-//   승상      4 whole provinces, or 20 cities
-//   공        a whole region (지방, S.REGIONS) and fame 60
-//   왕        the title of 공 already, and fame 80
+//   대사마    4 whole provinces, or 20 cities
+//   승상      5 whole provinces, or 25 cities
+//   왕/공     a whole region (지방, S.REGIONS) and fame 60. While the Han
+//             stands only a 유 (the imperial house) is made 왕; anyone else
+//             is made 공, and becomes 왕 when the Han is gone. 조조 was made
+//             위왕 in 216 (KING_GRANT): from then on he may be 왕 too.
 //
 // Names, fixed when the envoy is sent (the capital and province then):
 //   열후  the capital's county + 후 (신야후, 말릉후, 계후); a capital in a
@@ -22,7 +25,8 @@
 //         유주목, 사례 사례교위 (the Han gave titles to places it did not hold)
 //   공    a realm name from S.REALMS + 공 (위(魏)공): the computer takes the
 //         first free one for its capital, the player chooses
-//   왕    the realm + 왕, or a man's own (한중왕 유비, 사(士)왕 사섭, ...)
+//   왕    the realm + 왕, or a man's own (한중왕 유비, 사(士)왕 사섭, ...);
+//         the realm is chosen the first time either is given
 //   황제  the realm, or a man's own (중(仲) 원술, 위(魏) 조조, ..., 진(晉)
 //         for the whole 사마 house); one who holds the Han dear carries on
 //         the Han (한(漢)) once it has ended
@@ -30,41 +34,43 @@
 // computer 주목 without his province makes winning it back his first aim.
 // A realm name is one ruler's alone, a man's own included (if taken, he
 // goes by his realm); only heirs of the Han may share 한(漢).
-// While the Han stands, 표기장군, 대장군 and 승상 are one man's each: a
-// second ruler who earns one is made 도독이주/삼주/사주제군사 instead, and
+// While the Han stands, 표기장군, 대장군, 대사마 and 승상 are one man's each: a
+// second ruler who earns one is made 도독이주/삼주/사주/오주제군사 instead, and
 // named to the title itself when it falls free. Without the Han, anyone may
 // call himself anything.
 //
-// Which offices each title may give is still to be decided.
+// Each title opens its own offices at court (S.OFFICES, js/standing.js).
 // why: the user's design for ruler titles and their names.
 (function (S) {
   const T = S.TITLE_RULE = {
     lord: { cities: 5 },
     general: { provs: 2, cities: 10 },
     marshal: { provs: 3, cities: 15 },
-    chancellor: { provs: 4, cities: 20 },
-    duke: { fame: 60 },
-    king: { fame: 80 },
+    sima: { provs: 4, cities: 20 },
+    chancellor: { provs: 5, cities: 25 },
+    king: { fame: 60 },
   };
   S.TITLES = [
-    { key: "noble", name: "제후", need: "처음 작위", named: "제후" },
+    { key: "noble", name: "군수", need: "처음 작위", named: "군수" },
     { key: "lord", name: "열후", need: `온전한 주 없이 성 ${T.lord.cities}개 이상`, named: "수도의 현 + 후 (신야후). 수도가 윤이면 그 윤 (하남윤)" },
     { key: "governor", name: "주목", need: "주 하나를 온전히", named: "그 주 + 목 (서주목). 형남·형북은 형주목, 남중은 익주목, 요동은 유주목, 사례는 사례교위. 여러 군주가 같은 주목일 수 있고, 그 주를 잃은 컴퓨터 주목은 그 주를 되찾으려 함" },
     { key: "general", name: "표기장군", need: `주 ${T.general.provs}개를 온전히, 또는 성 ${T.general.cities}개 이상`, named: "한 왕조가 있는 동안 이미 받은 세력이 있으면 도독이주제군사" },
     { key: "marshal", name: "대장군", need: `주 ${T.marshal.provs}개를 온전히, 또는 성 ${T.marshal.cities}개 이상`, named: "한 왕조가 있는 동안 이미 받은 세력이 있으면 도독삼주제군사" },
-    { key: "chancellor", name: "승상", need: `주 ${T.chancellor.provs}개를 온전히, 또는 성 ${T.chancellor.cities}개 이상`, named: "한 왕조가 있는 동안 이미 받은 세력이 있으면 도독사주제군사" },
-    { key: "duke", name: "공", need: `지방 하나를 온전히, 명성 ${T.duke.fame} 이상`, named: "나라 이름 + 공 (위(魏)공). 컴퓨터는 수도에 맞는 이름을, 플레이어는 직접 고름" },
-    { key: "king", name: "왕", need: `공 작위, 명성 ${T.king.fame} 이상`, named: "나라 이름 + 왕 (위(魏)왕). 한중왕 유비, 사(士)왕 사섭, 요동왕 공손씨, 남만왕 맹획, 덕(德)왕 엄백호, 진(晉)왕 사마씨 (다른 군주가 쓰는 이름이면 제 나라 이름)" },
+    { key: "sima", name: "대사마", need: `주 ${T.sima.provs}개를 온전히, 또는 성 ${T.sima.cities}개 이상`, named: "한 왕조가 있는 동안 이미 받은 세력이 있으면 도독사주제군사" },
+    { key: "chancellor", name: "승상", need: `주 ${T.chancellor.provs}개를 온전히, 또는 성 ${T.chancellor.cities}개 이상`, named: "한 왕조가 있는 동안 이미 받은 세력이 있으면 도독오주제군사" },
+    { key: "king", name: "왕/공", need: `지방 하나를 온전히, 명성 ${T.king.fame} 이상`, named: "한 왕조가 있는 동안 유씨는 나라 이름 + 왕, 다른 군주는 나라 이름 + 공 (위(魏)공; 조조는 216년부터 왕). 한 왕조가 끝나면 모두 왕. 한중왕 유비, 사(士)왕 사섭, 요동왕 공손씨, 남만왕 맹획, 덕(德)왕 엄백호, 진(晉)왕 사마씨 (다른 군주가 쓰는 이름이면 제 나라 이름). 나라 이름은 컴퓨터는 수도에 맞게, 플레이어는 직접 고름" },
   ];
   const RANK = {};
   S.TITLES.forEach((t, i) => { RANK[t.key] = i; });
   const BY = Object.fromEntries(S.TITLES.map((t) => [t.key, t]));
 
   const PROV_TITLE = { jingnan: "형주목", jingbei: "형주목", nanzhong: "익주목", liaodong: "유주목", sili: "사례교위" };
-  const DUDU = { general: "도독이주제군사", marshal: "도독삼주제군사", chancellor: "도독사주제군사" };
+  const DUDU = { general: "도독이주제군사", marshal: "도독삼주제군사", sima: "도독사주제군사", chancellor: "도독오주제군사" };
   // A man's own realm as 왕 and as 황제; given only if no other ruler holds that name.
   const KING_OF = { 유비: "한중", 사섭: "사(士)", 맹획: "남만", 엄백호: "덕(德)" };
   const KING_CLAN = [["공손도", "요동"], ["사마의", "진(晉)"]]; // the whole house
+  // Made 왕 by the Han though not of its house: from that year on (216 위왕).
+  const KING_GRANT = { 조조: 216 };
   const EMPEROR_OF = { 원술: "중(仲)", 조조: "위(魏)", 손권: "오(吳)", 유비: "촉한" };
   const EMPEROR_CLAN = [["사마의", "진(晉)"]]; // the whole house, as for 왕
   const HAN = "한(漢)";
@@ -106,7 +112,7 @@
     { name: "고구려", home: [], near: [] },
   ];
   S.REALMS = REALMS;
-  S.TITLE_NAMES = { PROV_TITLE, DUDU, KING_OF, KING_CLAN, EMPEROR_OF, EMPEROR_CLAN, HAN };
+  S.TITLE_NAMES = { PROV_TITLE, DUDU, KING_OF, KING_CLAN, KING_GRANT, EMPEROR_OF, EMPEROR_CLAN, HAN };
 
   // Whole provinces and regions a force holds (only cities in this scenario count).
   function wholeOf(state, fid) {
@@ -176,6 +182,14 @@
     return realmNow(state, fid);
   };
   S.titleKey = (state, fid) => (state.forces[fid].title || "noble");
+  // 왕 or 공 for the force's ruler now: while the Han stands only its own
+  // house (유) and those it has made 왕 (KING_GRANT) are 왕.
+  S.kingWord = function (state, fid) {
+    if (!S.titlesOpen(state)) return "왕";
+    const r = rulerOf(state, state.forces[fid]);
+    const name = r.name || "";
+    return name[0] === "유" || (KING_GRANT[name] && state.year >= KING_GRANT[name]) ? "왕" : "공";
+  };
   // The provinces a 주목 is named for (형주목: 형남 and 형북). Many may hold
   // the same 주목: one who has lost his province keeps the name.
   S.governorProvs = function (state, fid) {
@@ -200,6 +214,8 @@
     return f.titleName || BY[S.titleKey(state, fid)].name;
   };
   S.titleRank = (key) => RANK[key];
+  // A title's plain name for this force (왕/공 → 왕 or 공).
+  S.titleLabel = (state, fid, key) => (key === "king" || key === "duke" ? S.kingWord(state, fid) : BY[key] ? BY[key].name : key);
   S.titlesOpen = (state) => !!(state.emperor && state.han && !state.han.ended);
 
   // Another living ruler already holds this title under its own name.
@@ -224,14 +240,14 @@
         const p = provs.includes(at.prov) ? at.prov : placeNow(state, fid).prov || at.prov;
         return p ? PROV_TITLE[p] || `${S.PROVINCES[p]}목` : BY.governor.name;
       }
-      case "general": case "marshal": case "chancellor":
+      case "general": case "marshal": case "sima": case "chancellor":
         return S.titlesOpen(state) && heldBy(state, fid, key) ? DUDU[key] : BY[key].name;
-      case "duke": case "king": return `${realmFor(state, fid, key, cap)}${BY[key].name}`;
+      case "king": { const w = S.kingWord(state, fid); return `${realmFor(state, fid, w, cap)}${w}`; }
       default: return BY[key].name;
     }
   }
-  function realmFor(state, fid, key, cap) {
-    return (key === "king" && ownKingdom(state, fid)) || realmNow(state, fid, cap);
+  function realmFor(state, fid, word, cap) {
+    return (word === "왕" && ownKingdom(state, fid)) || realmNow(state, fid, cap);
   }
 
   // The highest title the force has earned now, given the one it holds.
@@ -247,9 +263,9 @@
     if (p >= 1) best = "governor";
     if (p >= T.general.provs || n >= T.general.cities) best = "general";
     if (p >= T.marshal.provs || n >= T.marshal.cities) best = "marshal";
+    if (p >= T.sima.provs || n >= T.sima.cities) best = "sima";
     if (p >= T.chancellor.provs || n >= T.chancellor.cities) best = "chancellor";
-    if (regions.length && fame >= T.duke.fame) best = "duke";
-    if (RANK[have] >= RANK.duke && fame >= T.king.fame) best = "king";
+    if (regions.length && fame >= T.king.fame) best = "king";
     return RANK[best] > RANK[have] ? best : have;
   };
   // What the force would be given now: a higher title, or the title itself
@@ -259,15 +275,18 @@
     const k = S.titleEarned(state, fid);
     if (k !== S.titleKey(state, fid)) return k;
     if (DUDU[k] && f.titleName === DUDU[k] && (!S.titlesOpen(state) || !heldBy(state, fid, k))) return k;
+    // A 공 who may now be 왕 (the Han is gone, or he has been made 왕).
+    if (k === "king" && /공$/.test(f.titleName || "") && S.kingWord(state, fid) === "왕") return k;
     return null;
   }
 
   function setTitle(state, f, key, at) {
     f.title = key;
     f.titleName = nameFor(state, f.id, key, at);
-    if (key === "duke" || key === "king") f.realm = f.titleName.slice(0, -1);
-    // The player names his own realm when he first becomes 공 (js/ui/screens.js).
-    if (key === "duke" && f.id === state.playerForce) f.realmAsk = true;
+    const first = key === "king" && !f.realm;
+    if (key === "king") f.realm = f.titleName.slice(0, -1);
+    // The player names his own realm when he first becomes 왕 or 공 (js/ui/screens.js).
+    if (first && f.id === state.playerForce) f.realmAsk = true;
   }
   // The player names his dynasty whenever he becomes emperor (js/court.js).
   S.askDynasty = function (state, fid) {
@@ -301,11 +320,11 @@
     if (!REALMS.some((r) => r.name === name)) return { ok: false, msg: "그런 나라 이름은 없습니다." };
     if (S.realmTaken(state, fid, name)) return { ok: false, msg: "이미 다른 군주가 쓰는 나라 이름입니다." };
     const key = S.titleKey(state, fid);
-    if (RANK[key] < RANK.duke) return { ok: false, msg: "나라 이름은 공 작위를 받을 때 정합니다." };
+    if (RANK[key] < RANK.king) return { ok: false, msg: "나라 이름은 왕이나 공 작위를 받을 때 정합니다." };
     delete f.realmAsk;
     const before = S.titleName(state, fid);
     f.realm = name;
-    f.titleName = name + BY[key].name;
+    f.titleName = name + f.titleName.slice(-1);
     if (before !== f.titleName) S.addLog(state, `${S.forceName(state, fid)}의 나라 이름을 정했습니다: ${name} (${before} → ${f.titleName})`, "sys");
     return { ok: true, msg: `나라 이름: ${name}` };
   };
@@ -345,6 +364,10 @@
     for (const f of Object.values(state.forces)) {
       if (!f.alive) continue;
       if (!f.title) f.title = "noble";
+      // Saves from before 왕 and 공 were one title.
+      if (f.title === "duke") f.title = "king";
+      if (f.titleName === "제후") f.titleName = BY.noble.name; // now 군수
+      if (f.titleDue && f.titleDue.key === "duke") f.titleDue.key = "king";
       if (f.emperor) { delete f.titleDue; if (!f.dynasty) f.dynasty = S.dynastyName(state, f.id); continue; }
       if (!open) {
         delete f.titleDue;
@@ -364,7 +387,7 @@
       const k = wanted(state, f.id);
       if (!k) continue;
       f.titleDue = Object.assign({ at: today + S.DAYS_PER_MONTH, key: k }, placeNow(state, f.id));
-      if (f.id === state.playerForce) S.addLog(state, `헌제가 ${S.forceName(state, f.id)}에 칙사를 보냈습니다. 한 달 뒤에 ${BY[k].name} 작위를 가지고 이릅니다.`, "sys");
+      if (f.id === state.playerForce) S.addLog(state, `헌제가 ${S.forceName(state, f.id)}에 칙사를 보냈습니다. 한 달 뒤에 ${S.titleLabel(state, f.id, k)} 작위를 가지고 이릅니다.`, "sys");
     }
   };
 
@@ -373,6 +396,16 @@
   S.newGame = function () {
     const state = newGame.apply(this, arguments);
     S.initTitles(state);
+    // The seats were filled before the titles were known (js/standing.js):
+    // fill them again, now that each title has opened its own.
+    if (S.fillSeats) {
+      for (const f of Object.values(state.forces)) {
+        if (!f.alive) continue;
+        f.offices = {};
+        S.fillSeats(state, f.id);
+      }
+      for (const o of Object.values(state.officers)) if (o.status === "serving" && o.force && !S.isRuler(state, o)) o.content = S.contentMark(state, o);
+    }
     return state;
   };
 })(globalThis.SAM = globalThis.SAM || {});

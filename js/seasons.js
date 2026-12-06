@@ -202,6 +202,7 @@
     if (k != null) m *= SE.crop.mul[k];
     if (dryIn(state, c)) m *= SE.drought.harvest;
     if (c.woe && c.woe.locust && c.woe.locust.year === state.year) m *= SE.locust.harvest;
+    if (c.owner) m *= 1 + S.officeKind(state, c.owner, "farm"); // 농정 seats (js/standing.js)
     return m;
   };
   // What weighs on a city now: [{kind, label}].
