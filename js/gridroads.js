@@ -321,7 +321,7 @@
   };
 
   // Where each place is drawn on the paintings of true latitude and
-  // longitude (4안 and 5안): the centre of its grid cell, so the map shows a
+  // longitude (5안 and 6안): the centre of its grid cell, so the map shows a
   // place where its roads start. Ports are not grid places: one moved by hand
   // (fix.at) is drawn on that cell, the others where they truly are.
   // Returns { id: [lat, lon] }, to three decimals.

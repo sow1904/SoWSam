@@ -200,7 +200,7 @@
 
   // The fifth painting (map5), in the look of a classic strategy game, was
   // drawn over the same sketch (tools/mapgen.js --geo --real), so the land
-  // lies where it does in 4안 and the places are 4안's (the grid's cells). Each season comes in
+  // lies where it does in 6안 and the places are the grid's cells. Each season comes in
   // 2048 and 4096: the 2048 is shown (the user's choice: the larger loses the
   // classic grain at the usual zoom), the 4096 over it once the map is
   // zoomed in close (js/ui/map.js).

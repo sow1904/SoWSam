@@ -90,7 +90,7 @@
       if (!(b in dist)) { lostWater.push(a + "|" + b); continue; }
       for (let x = b; x !== a; x = prev[x]) water.add(key(x, prev[x]));
     }
-    // Where each place is drawn on 4안 and 5안: its grid cell (S.placeXY).
+    // Where each place is drawn on 5안 and 6안: its grid cell (S.placeXY).
     M.grid = { stamp: data.stamp, sites, links, adj, neighbors, country, water, lostWater, at: data.at || {} };
   };
   // The city in whose country a place lies (a city: itself).
