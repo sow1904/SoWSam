@@ -118,7 +118,6 @@
   }
 
   // ---------- camps ----------
-  S.isCamp = (state, id) => !!(state.forts && state.forts[id] && state.forts[id].kind === "camp");
   S.campsOf = (state, fid) => Object.values(state.forts || {}).filter((f) => f.kind === "camp" && f.owner === fid);
   // A new, empty camp of force fid on a 거점.
   S.makeCamp = function (state, id, fid) {

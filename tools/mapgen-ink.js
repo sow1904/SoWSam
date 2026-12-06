@@ -7,7 +7,7 @@
 // usage: node tools/mapgen.js <out.png> [season] --ink [--places]
 const { execFileSync } = require("child_process");
 module.exports = function (ctx) {
-  const { W, H, P, land, h, dry, riversLL, LAKES, fbm, season, withPlaces, S, M, out, placeOf } = ctx;
+  const { W, H, P, land, h, dry, riversLL, LAKES, fbm, season, withPlaces, M, out, placeOf } = ctx;
   // control: only the shapes, black on white, for ControlNet (coast, river banks, lakes, crests).
   const control = !!ctx.control, lineOnly = ctx.lineOnly || control;
   // N: the size drawn (2048, or more for a detailed sheet); q: brushes and marks grow with it.

@@ -7,7 +7,7 @@
 // The errors come from a fixed hash, not the game's dice, so looking at the
 // map never changes how the game plays out.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
 
   S.INTEL = {
     base: 0.3,      // spread (log scale) when both sides' advisers are alike
@@ -58,7 +58,6 @@
     }
     return (cache[fid] = { key, wit, water });
   }
-  S.intelEye = eyeOf;
 
   // How widely a force may misjudge a place (log scale): its sharpest
   // adviser against the other side's, who hides and misleads.

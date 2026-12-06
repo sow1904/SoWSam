@@ -316,7 +316,6 @@ module.exports = function build({ W, H, K, P, GEO_BOX, land, h, dry, riversLL, L
   const { placed, edges, cut } = S.gridRoads(g, nodes, fix, {
     shadow: +(process.env.SHADOW || 1), budget: +(process.env.BUDGET || 120), alpha: +(process.env.ALPHA || 1.2), why: process.env.WHY,
   });
-  const key = S.gridKey;
   console.log(`fixes: ${(fix.cells || []).length} cells, ${(fix.places || []).length} new places, ${(fix.add || []).length} roads added, ${(fix.block || []).length} blocked (${cut.length} of them were found)`);
 
   // ---- compare with the hand roads ----

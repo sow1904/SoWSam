@@ -12,7 +12,7 @@
 // no other command.
 (function (S) {
   const fail = (msg) => ({ ok: false, msg });
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
 
   S.DIPLO = {
@@ -103,7 +103,9 @@
   // and take (held by b, a's men).
   S.swappable = function (state, a, b) {
     const give = [], take = [];
-    for (const o of Object.values(state.officers)) {
+    const all = state.officers;
+    for (const id in all) {
+      const o = all[id];
       if (o.status !== "captive" || o.lord) continue;
       if (o.captor === a && o.force === b) give.push(o);
       else if (o.captor === b && o.force === a) take.push(o);

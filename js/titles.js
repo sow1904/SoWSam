@@ -111,7 +111,7 @@
   // Whole provinces and regions a force holds (only cities in this scenario count).
   function wholeOf(state, fid) {
     const all = {}, mine = {};
-    for (const c of Object.values(state.cities)) {
+    for (const c of S.cityList(state)) {
       all[c.prov] = (all[c.prov] || 0) + 1;
       if (c.owner === fid) mine[c.prov] = (mine[c.prov] || 0) + 1;
     }

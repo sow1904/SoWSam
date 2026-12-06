@@ -147,10 +147,6 @@
     state.seasonNews = news;
     return news;
   };
-  S.locustRipe = (state, p) => {
-    const C = cal(state);
-    return C.locust[p] == null ? null : clamp((state.year - C.locust[p]) / SE.locust.years, 0, 1);
-  };
 
   // ---------- each month of the season: a third of the harm ----------
   function monthHarm(state) {

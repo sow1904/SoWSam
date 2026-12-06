@@ -371,7 +371,6 @@
     const score = (o) => o.cmd + o.pol / 3 + (o.loyalty || 0) / 4 + (ruler && clan(o) && clan(o) === clan(ruler) ? 15 : 0) + (here.has(o.city) ? 10 : 0);
     return pool.sort((a, b) => score(b) - score(a))[0] || null;
   }
-  S.pickCorpsHead = pickHead;
   // A large computer force cuts off the land that lies far from every seat.
   function splitAI(state, fid) {
     const A = CORPS.ai;

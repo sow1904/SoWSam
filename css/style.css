@@ -265,7 +265,6 @@ body.panorama #map3d { cursor: default; }
 
 /* ---------- map ---------- */
 .sea { fill: var(--sea); }
-.land { fill: var(--land); stroke: var(--land-edge); stroke-width: 3; stroke-linejoin: round; }
 .prov { font-family: var(--serif); font-size: 46px; font-weight: 800; fill: var(--label); opacity: 0.13; text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: 6px; }
 #map.far .city text.troops { display: none; }
 /* 전도 감상: the whole painting, letterboxed, without roads or names */
@@ -274,11 +273,9 @@ body.panorama #map3d { cursor: default; }
 #map.panorama { cursor: default; }
 #map.panorama .march text { display: inline; }
 body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { display: none; } /* the 전황 fills the side */
-.river { fill: none; stroke: var(--river); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
 .road { stroke: var(--road); stroke-width: 2; stroke-dasharray: 5 4; opacity: 0.7; fill: none; stroke-linejoin: round; }
 .road.hl { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; }
 .fort { cursor: pointer; }
-.fort .fnode { stroke: #2a2014; stroke-width: 1.2; }
 .fort.site .ficon, .fort.site text { opacity: 0.55; }
 .battle circle { fill: rgba(179, 27, 27, 0.85); stroke: #fff; stroke-width: 1.5; }
 .battle.mineb circle { fill: rgba(240, 179, 94, 0.95); stroke: #b31b1b; }
@@ -298,8 +295,6 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 .march.threat .tok { stroke: #e0281e; stroke-width: 2.6; }
 .march text { font-size: 9.5px; font-weight: 800; fill: #fbf1d0; text-anchor: middle; pointer-events: none; paint-order: stroke; stroke: #15161f; stroke-width: 2.6px; }
 .city { cursor: pointer; }
-.city .node { stroke: #2a2014; stroke-width: 1.5; }
-.city:hover .node, .fort:hover .fnode { stroke: #ffd76a; stroke-width: 2.5; }
 .city text { font-size: 13px; font-weight: 700; fill: var(--label); text-anchor: middle; paint-order: stroke; stroke: var(--land); stroke-width: 3px; }
 .city text.troops { font-size: 10px; font-weight: 600; fill: #5c4a30; }
 .city.mine text.name { fill: #7a1010; }
@@ -316,14 +311,9 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 #map.terrain .road.sea-road { stroke-dasharray: calc(2px * var(--k, 1)) calc(6px * var(--k, 1)); }
 #map.terrain .road.hl { stroke-width: calc(3.5px * var(--k, 1)); stroke-dasharray: none; }
 /* 거점 (js/gridgame.js): small points on the roads */
-.site-dot { fill: var(--road); opacity: 0.8; }
 .site-pt { cursor: pointer; }
-.pennant { stroke: #2a2014; stroke-width: 0.8; stroke-linejoin: round; }
-.camp .tent { fill: #e4d3ad; stroke: #2a2014; stroke-width: 1.2; stroke-linejoin: round; }
-.camp .tent-door { fill: #4a3a28; }
 .site-hit { fill: transparent; r: calc(9px * var(--k, 1)); }
-.site-pt:hover .site-dot, .site-pt.sel .site-dot { fill: #ffcf5a; opacity: 1; }
-/* 마을 and 진 pictures (4안, 5안): a ring when hovered or picked */
+/* 마을 and 진 pictures (5안, 6안): a ring when hovered or picked */
 .vring { fill: none; stroke: transparent; stroke-width: 1.5; }
 .site-pt:hover .vring, .camp:hover .vring { stroke: rgba(255, 207, 90, 0.7); }
 .site-pt.sel .vring, .camp.sel .vring { stroke: #ffd76a; stroke-width: 2; animation: pulse 1.6s ease-in-out infinite; }
@@ -335,7 +325,6 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 .nb-head path { fill: #ffcf5a; }
 .nb-head-target path { fill: #ff6a4d; }
 .nb-head-sea path { fill: #9fdcff; }
-#map.terrain .site-dot { fill: rgba(225, 215, 190, 0.9); stroke: rgba(60, 45, 30, 0.6); stroke-width: calc(1px * var(--k, 1)); r: calc(3px * var(--k, 1)); }
 #map.terrain .mroute { stroke-width: calc(2px * var(--k, 1)); stroke-dasharray: calc(2px * var(--k, 1)) calc(5px * var(--k, 1)); }
 #map.terrain .mroute.threat { stroke-width: calc(3px * var(--k, 1)); }
 #map.terrain .city text, #map.terrain .fort text { fill: #fff8e6; stroke: #1d1a16; stroke-width: 3.5px; }
@@ -550,7 +539,7 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 .minimap .hit circle:first-child { opacity: 0.75; }
 
 /* ---------- the season's news (js/ui/seasons.js) ---------- */
-/* The small map's picture is drawn inside the svg (assets/map/mini.jpg);
+/* The small map's picture is drawn inside the svg (assets/map6/mini.jpg);
    --season-bg colours the frame around it. */
 #seasonPop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.35); cursor: pointer; transition: opacity 0.3s; }
 #seasonPop.hidden { display: none; }
@@ -623,3 +612,8 @@ button.big { padding: 10px 26px; font-size: 16px; font-family: var(--serif); let
 .corpsflag.c3 { --corps: #d4a82a; color: #241a06; text-shadow: none; }
 .corpsflag.c4 { --corps: #ece6d6; color: #241a06; text-shadow: none; }
 .corpsflag.c5 { --corps: #1d1d1d; box-shadow: inset 0 0 0 1px #6a5433; }
+
+
+/* List scope picker (city and officer lists) */
+.scope { margin: 0 0 8px; }
+.scope select { margin-left: 6px; }

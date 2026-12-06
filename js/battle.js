@@ -30,7 +30,6 @@
   S.isWater = (a, b) => S.isPortLink(a, b);
   // Sea routes.
   S.isSea = (a, b) => S.portWaters(a, b) === "sea";
-  S.waterLink = (state, a, b) => S.isWater(a, b);
 
   const crewOf = (state, ids, force) => ids.map((id) => state.officers[id]).filter((o) => o && o.status === "serving" && o.force === force);
   const has = (list, k) => list.some((o) => S.hasSkill(o, k));
@@ -77,7 +76,6 @@
     p.wounded = p.wounded || {};
     p.wounded[care] = addW(p.wounded[care], n, unit);
   };
-  S.woundedIn = (p) => Object.values((p && p.wounded) || {}).reduce((s, w) => s + (w ? w.n : 0), 0);
   // Take a share of every pool out of a place, as one bundle.
   function takeWounded(p, share) {
     let out = null;
@@ -627,7 +625,6 @@
     lossD += tunnelDay(state, b, t, atk, defs, gu);
     lossD = Math.min(t.troops, lossD);
     lossA = Math.min(A.troops, lossA);
-    const D0 = t.troops;
     S.loseTroops(t, lossD);
     A.troops -= lossA;
     b.killedA = (b.killedA || 0) + lossA;
@@ -1241,7 +1238,6 @@
     const A = b.att, D = b.def;
     shipsHome(state, b, outcome === "capture" || outcome === "joined");
     const report = { kind: b.kind, landing: !!b.landing, lines: b.log, attackerWon: false, from: b.from, to: S.placeName(state, b.place), captured: [], attacker: A.force, defender: D.force, days: b.day };
-    const origin = S.place(state, A.origin || (b.march && b.march.origin));
     if (b.kind === "siege") {
       if (outcome === "capture") capture(state, b, report);
       else if (outcome === "joined") {

@@ -72,7 +72,6 @@
     return "목민";
   };
   const typeOf = (state, c) => { const g = S.governorOf(state, c); return g ? S.governorType(state, g) : null; };
-  S.cityGovernorType = typeOf;
 
   // Tribute a 할거 governor keeps back (js/war.js): a share of what he would send.
   S.withhold = (state, c) => (typeOf(state, c) === "할거" ? C.warlord.hold : 0);

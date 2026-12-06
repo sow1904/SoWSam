@@ -33,12 +33,6 @@
   }
 
   const key = (a, b) => (a < b ? a + "|" + b : b + "|" + a);
-  const gc = (la1, lo1, la2, lo2) => {
-    const r = Math.PI / 180;
-    const h = Math.sin(((la2 - la1) * r) / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(((lo2 - lo1) * r) / 2) ** 2;
-    return 2 * 6371 * Math.asin(Math.sqrt(h));
-  };
-
   S.useGridRoads = function (mapId) {
     const M = S.MAPS[mapId];
     const data = roadData();
@@ -96,7 +90,7 @@
       if (!(b in dist)) { lostWater.push(a + "|" + b); continue; }
       for (let x = b; x !== a; x = prev[x]) water.add(key(x, prev[x]));
     }
-    // Where each place is drawn on 4안 and 5안: its grid cell (S.placeXY).
+    // Where each place is drawn on 5안 and 6안: its grid cell (S.placeXY).
     M.grid = { stamp: data.stamp, sites, links, adj, neighbors, country, water, lostWater, at: data.at || {} };
   };
   // The city in whose country a place lies (a city: itself).
@@ -156,9 +150,6 @@
     }
     return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
   };
-
-  // Straight-line distance helper for reports (tools).
-  S.gridGc = gc;
 
   // NO_GRID=1 in the tools keeps the old hand roads, to compare.
   if (!(typeof process !== "undefined" && process.env && process.env.NO_GRID)) S.useGridRoads("main");

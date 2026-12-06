@@ -16,7 +16,7 @@
 // why: the user wanted rebellion and 하야 as ways to break up a stalemate,
 // rebellion only once a force has grown large, and 하야 rare.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const R = S.REBEL = {
     loyalty: 60, bond: 40, // discontent: loyalty below the first, plus half of bond below the second
     rate: 0.015, // % a month per point of discontent

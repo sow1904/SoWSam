@@ -42,7 +42,7 @@
     민심: "백성이 안정되어야(치안 평균 50 이상, 70이면 온전히) 원정 의지가 쌓입니다.",
     안정: "나라가 안정되어야(호족 협력 평균 40 이상, 60이면 온전히) 원정 의지가 쌓입니다.",
   };
-  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const clamp = S.clamp;
   S.rulerWay = (state, fid) => {
     const f = state.forces[fid];
     const r = f && state.officers[f.ruler];

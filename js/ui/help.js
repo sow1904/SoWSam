@@ -1,7 +1,7 @@
 // Help: the words behind every "?" in one place, and the help window that
 // gathers them by subject with tables drawn from the game's own data.
 (function (S) {
-  const UI = S.UI, $ = UI.$;
+  const UI = S.UI;
   let state = null;
   UI.bind((s) => { state = s; });
 

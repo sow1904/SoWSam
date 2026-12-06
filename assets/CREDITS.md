@@ -1,17 +1,8 @@
 # Credits
 
-## City and stronghold icons (`assets/cities/`, `assets/forts/`)
+## First terrain maps and icons (formerly `assets/map/`, `assets/cities/`, `assets/forts/`, taken out in December 2026)
 
-- Drawn on the first terrain maps; until December 2026 also on the fifth (고전 게임, which now has its own icons in `assets/map5/icons/`), and before that on the second (2안, taken out in December 2026).
-- Made by the game's author with Gemini, for this game. The sheet (`assets_ver2.png`, 2400 x 1792) is kept out of the repository in `resources/`.
-- Cut out with `tools/cut_assets.py`: the sheet's green ground is keyed out, and each icon is trimmed and halved in size.
-- `cities/c1.png` to `cities/c5.png` (1-5단계 성) and `cities/c1_ruin.png` to `cities/c5_ruin.png` (파괴된 성), `cities/palace.png` (황궁), `cities/palace_ruin.png` (파괴된 황궁), `cities/port.png` (항구, not used yet), `forts/fort.png` (요새), `forts/fort_ruin.png` (파괴된 요새), `forts/pass.png` (관문), `forts/site.png` (성터).
-- An earlier sheet by the author (`assets.png`) gave the icons used until this one. Its cavalry and fleet pictures were never used; armies on the map are drawn by the game itself.
-- Until November 2026 the game used icons by CroN of the Naver cafe 「조조전 모드를 사랑하는 사람들의 모임」 (https://naver.me/Gahr0M8A, 전면 허용). They are no longer in the repository.
-
-## Terrain maps (`assets/map/terrain_spring/summer/autumn/winter.jpg`, `assets/map/mini.jpg`)
-
-- Made by the game's author with ChatGPT and Gemini, for this game: one map for each season, and a plainer one for the small maps. Saved as JPEG from the original 2048 x 2048 PNGs (`resources/map_*.png`, kept out of the repository; the generator's corner mark taken out in `resources/clean/`); the small map is scaled to 1024 x 1024.
+- Made by the game's author with ChatGPT and Gemini (the maps) and Gemini (the icons, cut out by `tools/cut_assets.py`), for this game: one map for each season, a plainer one for the small maps, and the city and stronghold icons. Replaced by the fifth and sixth maps, which have icons of their own; the files and the tool are in the repository's history. Before them the game used icons by CroN of the Naver cafe 「조조전 모드를 사랑하는 사람들의 모임」 (https://naver.me/Gahr0M8A, 전면 허용).
 
 ## Second terrain maps (formerly `assets/map2/`, taken out in December 2026)
 

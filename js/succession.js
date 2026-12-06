@@ -22,7 +22,7 @@
 // a split with no backing at all had a 60% chance, and great realms lost up
 // to 42 cities at once.
 (function (S) {
-  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const clamp = S.clamp;
   const C = S.SUCCESSION = {
     usurp: 1.25, // a rival with this much more backing than the appointed heir takes power
     split: { base: 20, per: 100, max: 95 }, // % to break away: base + backing x per, at most max
