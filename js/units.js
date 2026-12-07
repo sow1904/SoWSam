@@ -326,7 +326,6 @@
   // ...and in this city: local special types only in their lands.
   S.canRaiseAt = (state, c, id) => S.canRaise(state, c.owner, id) && (!S.UNITS[id].special || !!S.SPECIAL[id].research || S.specialLand(id, c));
   S.raisableAt = (state, c) => Object.keys(S.UNITS).filter((id) => S.canRaiseAt(state, c, id));
-  S.raisable = (state, fid) => Object.keys(S.UNITS).filter((id) => S.canRaise(state, fid, id));
   // An army marches at the pace of its slowest part.
   S.unitSpeed = function (spec) {
     const ids = Object.keys(S.mixOf(spec));

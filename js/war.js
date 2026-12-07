@@ -326,8 +326,13 @@
     const ruler = rulerOf(state, fid);
     const nerve = S.hasTrait(ruler, "과감") ? 0.8 : S.hasTrait(ruler, "신중") ? 1.2 : 1;
     const spare = Math.floor(S.marchable(cap) - Math.max(W.expedition.guardMin, cap.troops * W.expedition.guard));
-    const send = Math.min(spare, Math.round(m.troops * W.answer.over));
+    let send = Math.min(spare, Math.round(m.troops * W.answer.over));
     if (send < 2000 || send + t.troops * 0.5 < m.troops * nerve) return note("answer: too weak");
+    // The court weighs it (js/council.js): sent in full, a third more, or half.
+    const head = S.cityHead && S.cityHead(state, t);
+    const verdict = S.convenAnswer && S.convenAnswer(state, fid, { foe: m.force, target: t.id, ratio: (send + t.troops * 0.5) / Math.max(1, m.troops * nerve), head: head && head.id });
+    if (verdict) send = Math.min(spare, Math.round(send * verdict.mul));
+    if (send < 2000) return note("answer: court held back");
     const idle = S.idle(state, capId).sort((a, x) => S.leadScore(state, x) - S.leadScore(state, a));
     if (idle.length < 1) return note("answer: no officer");
     const team = idle.slice(0, Math.min(S.MAX_SORTIE_OFFICERS, Math.max(1, idle.length - 1)));
@@ -547,16 +552,16 @@
   const AIMS = S.WAR_AIMS = { border: "국지전", decisive: "결전", annihilate: "섬멸전" };
   Object.assign(W, {
     aim: {
-      annihilate: { might: 2, small: 4, smallMight: 1.3, feud: 20, feudMight: 1.5 }, // when to choose it
-      decisive: { might: 0.8, cities: 4 },
-      odds: { border: 1.3, decisive: 1.05, annihilate: 0.95 }, // estimate needed to set out
+      annihilate: { might: 2.5, small: 3, smallMight: 1.6, feud: 20, feudMight: 1.8 }, // when to choose it
+      decisive: { might: 0.6, cities: 3 },
+      odds: { border: 1.3, decisive: 0.95, annihilate: 0.95 }, // estimate needed to set out
       guard: { border: 0.25, decisive: 0.15, annihilate: 0.15 }, // share of the main army kept home
       press: { border: 0, decisive: 15, annihilate: 35 }, // added to the chance to press on
       wearyLimit: { border: 60, decisive: 75, annihilate: 85 },
       years: { border: 1, decisive: 6, annihilate: 4 }, // a war given up after this long
     },
     broken: 18, // months a main army beaten in the field stays broken
-    bigArmy: 8000, // an army this large, beaten in the field, breaks its force
+    bigArmy: 5000, // an army this large, beaten in the field, breaks its force
     pursuit: 0.25, // share of the beaten main army lost again in the rout
   });
   // Is the main army of the corps (1군단 if none named) broken?
@@ -981,6 +986,11 @@
       // border city and gave the last remnants years of truce.
       dominant: { might: 2.5, cities: 3, weary: 70 },
       settle: 3, // months a war must last before peace (unless a main army is broken)
+      // Two great powers of like strength (neither the player's) do not
+      // settle for a border city: they make peace only once a main army is
+      // broken or one is worn out, and then for a shorter truce, so the
+      // contest for the realm is decided in the field, not shelved.
+      titan: { cities: 20, ratio: 2, weary: 70, years: 1 },
       answer: 1, // months the player has to answer
       rel: 10, // standing gained
     },
@@ -1073,6 +1083,13 @@
     return mine.filter((c) => c.id !== capital && S.links(state, c.id).some((x) => S.place(state, x).owner === winner))
       .sort((a, b) => a.pop - b.pop).slice(0, Math.max(0, n));
   }
+  // Two great powers of like strength, neither the player's (W.peace.titan).
+  const titans = (state, a, b) => {
+    const T = W.peace.titan;
+    if (a === state.playerForce || b === state.playerForce) return false;
+    const na = S.citiesOf(state, a).length, nb = S.citiesOf(state, b).length;
+    return na >= T.cities && nb >= T.cities && Math.max(na, nb) / Math.min(na, nb) <= T.ratio;
+  };
   // Does each side want it? {loser, winner, cede: [cities]} or null.
   S.peaceTerms = function (state, a, b) {
     const w = S.warRecordOf(state, a, b);
@@ -1093,12 +1110,18 @@
       S.citiesOf(state, winner).length >= P.dominant.cities * S.citiesOf(state, loser).length;
     const winnerWants = dominant ? wf.weariness >= P.dominant.weary : took >= W2.taken || wf.weariness >= W2.weary || long;
     const settled = S.monthsElapsed(state) - w.since >= P.settle || S.anyBroken(state, loser);
+    if (titans(state, a, b)) {
+      const done = S.anyBroken(state, loser) || long;
+      return { winner, loser, cede: cedable(state, loser, winner, P.cede[aim]), aim, loserWants: (done || lf.weariness >= P.titan.weary) && settled,
+        winnerWants: (done || wf.weariness >= P.titan.weary) && settled };
+    }
     return { winner, loser, cede: cedable(state, loser, winner, P.cede[aim]), aim, loserWants: loserWants && settled, winnerWants: winnerWants && settled };
   };
   // The loser cedes, and a truce begins.
   S.makePeace = function (state, winner, loser, cede) {
     const now = S.monthsElapsed(state);
     const P = W.peace;
+    const years = titans(state, winner, loser) ? P.titan.years : P.years;
     // Never the capital, and the loser keeps a city: an offer answered a
     // month late may name what has changed since (S.cedable).
     const capNow = S.capitalOf(state, loser);
@@ -1134,7 +1157,7 @@
     }
     S.officersMoved(state);
     state.truces = state.truces || {};
-    state.truces[pairKey(winner, loser)] = { since: now, until: now + P.years * 12 };
+    state.truces[pairKey(winner, loser)] = { since: now, until: now + years * 12 };
     if (state.warLog) delete state.warLog[pairKey(winner, loser)];
     for (const [x, y] of [[winner, loser], [loser, winner]]) S.endWarsWith(state, x, y);
     S.relAdd(state, winner, loser, P.rel);
@@ -1142,7 +1165,7 @@
     const mine = winner === state.playerForce || loser === state.playerForce;
     S.addLog(state, `${S.josa(S.forceName(state, winner), "과", "와")} ${S.forceName(state, loser)}이 강화했습니다.` +
       (cede.length ? ` ${S.josa(S.forceName(state, loser), "이", "가")} ${S.josa(cede.map((c) => c.name).join("·"), "을", "를")} 넘겼습니다.` : "") +
-      ` ${P.years}년 동안 서로 치지 않습니다.`, mine ? "warn" : "info");
+      ` ${years}년 동안 서로 치지 않습니다.`, mine ? "warn" : "info");
     note("PEACE");
   };
   // The player answers an offer of peace.

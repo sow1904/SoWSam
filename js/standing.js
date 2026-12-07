@@ -26,7 +26,7 @@
     // of the force needing the most.
     expect: [50, 80], governorValue: 1,
     drift: 0.15, // share of the way to its mark contentment moves each month
-    merit: { work: 1, post: 1, office: 2, governor: 1, capture: 10, lead: 1.5, decisive: 15 },
+    merit: { work: 1, post: 1, office: 1, skill: 2, governor: 1, capture: 10, lead: 1.5, decisive: 15 },
     fame: { capture: 2, captureMen: 1, decisive: 5, decisiveMen: 2, beaten: 3 },
     ask: { content: 50, merit: 40, chance: 10, wait: 12, answer: 1 },
     op: { granted: 15, pushed: -15, refused: -10, appointed: 10, dismissed: -20, decay: 0.8 },
@@ -208,6 +208,25 @@
     }
     return Math.min(k.cap, v);
   };
+  // How much of its seat's effect the holder really brings, 0..1: the same
+  // reckoning as the effect itself (S.officeKind), (ability - 50) / 50. A seat
+  // of the kinds where only the best counts (선봉, 수비, 병사, 토벌) earns the
+  // full share only for the one who is best.
+  // why: the user's design: merit is what a man does in his seat, not that he
+  // holds one; the 52 seats and their effects are in, so the work counts.
+  function seatDeed(state, o, off) {
+    const skill = clamp((off.stat(o) - 50) / 50, 0, 1);
+    const k = off.kind && K[off.kind];
+    if (!k || !k.best || !skill) return skill;
+    const offs = S.officesOf(state, o.force);
+    for (const key in offs) {
+      const other = OFF[key];
+      if (!other || other === off || other.kind !== off.kind) continue;
+      const h = S.holder(state, o.force, key);
+      if (h && h !== o && other.tier / 8 * clamp((other.stat(h) - 50) / 50, 0, 1) > off.tier / 8 * skill) return skill * 0.3;
+    }
+    return skill;
+  }
   S.holder = function (state, fid, key) {
     const id = S.officesOf(state, fid)[key];
     const o = id && state.officers[id];
@@ -324,8 +343,17 @@
     const open = S.openSeats(state, fid).slice().sort((a, b) => S.offValue(state, fid, b) - S.offValue(state, fid, a));
     for (const off of open) {
       if (S.holder(state, fid, off.key)) continue;
-      const pick = S.officeCandidates(state, fid, off.key).find((o) => !S.officeOf(state, o));
+      const list = S.officeCandidates(state, fid, off.key).filter((o) => !S.officeOf(state, o));
+      let pick = list[0];
       if (!pick) continue;
+      // A rival of another faction almost as fit: the court chooses (js/council.js).
+      if (S.convenAppoint && list.length > 1) {
+        const facs = S.factions(state, fid);
+        const mine = facs.find((g) => g.members.includes(pick));
+        const near = S.COUNCIL.appoint.near;
+        const cand = list.slice(1).find((o) => S.officeFit(state, fid, o, off.key) >= S.officeFit(state, fid, pick, off.key) - near && !(mine && mine.members.includes(o)));
+        if (cand) pick = S.convenAppoint(state, fid, pick, cand, facs);
+      }
       seat(state, fid, off.key, pick);
       out.push([off, pick]);
     }
@@ -563,7 +591,7 @@
       if (S.isRuler(state, o)) continue;
       // Merit for the month's work.
       const off = S.officeOf(state, o);
-      addMerit(o, (o.done ? ST.merit.work : 0) + (S.postOf(state, o) ? ST.merit.post : 0) + (off ? ST.merit.office : 0) + (S.governs(state, o) ? ST.merit.governor : 0));
+      addMerit(o, (o.done ? ST.merit.work : 0) + (S.postOf(state, o) ? ST.merit.post : 0) + (off ? ST.merit.office + ST.merit.skill * seatDeed(state, o, off) : 0) + (S.governs(state, o) ? ST.merit.governor : 0));
       const mark = S.contentMark(state, o);
       const c = o.content == null ? mark : o.content;
       o.content = clamp(Math.round(c + (mark - c) * ST.drift), 0, 100);

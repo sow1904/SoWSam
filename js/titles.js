@@ -112,7 +112,6 @@
     { name: "고구려", home: [], near: [] },
   ];
   S.REALMS = REALMS;
-  S.TITLE_NAMES = { PROV_TITLE, DUDU, KING_OF, KING_CLAN, KING_GRANT, EMPEROR_OF, EMPEROR_CLAN, HAN };
 
   // Whole provinces and regions a force holds (only cities in this scenario count).
   function wholeOf(state, fid) {
