@@ -28,10 +28,10 @@
   // takes a port keeps its ships there; a port taken from the land side
   // loses its ships. A port taken without a main army behind it is soon
   // taken back.
-  //   cap: (unused: a port keeps its navy, js/ships.js); per: ships a port
-  //   can hold per level of 조선; build: ships built a month per level;
-  //   cost: gold per ship (from the port's city); start: ships at the start, of what it can hold
-  S.PORT = { cap: 3000, per: 10000, build: 1000, cost: 0.2, start: 0.5 };
+  //   per: ships a port can hold per level of 조선; build: ships built a
+  //   month per level; cost: gold per ship (from the port's city); start:
+  //   ships at the start, of what it can hold
+  S.PORT = { per: 10000, build: 1000, cost: 0.2, start: 0.5 };
   // The waters: every port reaches every other port of the same waters.
   // Each lists its ports in order along the water, with their place on it:
   // the 장강 from upstream (west) to its mouth, the coast from south to north
@@ -104,8 +104,6 @@
       ziwu: ["자오곡", "pass", "hanzhong", "jingzhao", "jingzhao", 34.02, 108.9, false, true],
       // Ports: a port's road is its city alone (road end b null); the waters
       // join it to the other ports (S.PORT_WATERS).
-      // TODO(항구망): ships passing an enemy port, the current (downstream
-      // faster), and what the long voyages cost.
       wulin: ["오림", "port", "nanjun", null, "nanjun", 29.93, 113.55, true],
       chanling: ["잔릉", "port", "wuling", null, "wuling", 30.05, 112.2, true],
       baqiu: ["파구", "port", "changsha", null, "changsha", 29.37, 113.1, true],

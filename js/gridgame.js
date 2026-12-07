@@ -6,8 +6,9 @@
 //
 // The places of the grid: the cities, the land strongholds (js/forts.js), and
 // 거점 (sites) the user added in the grid editor. A 거점 is for now an empty
-// point on the roads that anyone may pass; it belongs to no one.
-// TODO(거점): a flag when held, and camps (야전 주둔군) only at 거점.
+// point on the roads that anyone may pass; it belongs to no one. Flags and
+// camps (야전 주둔군, only at 거점) are in js/sites.js.
+// TODO(거점): holding a 거점 does nothing yet beyond the flag.
 // Ports are not grid places: their road to their city stays a hand road.
 (function (S) {
   // Roads wind beyond the grid's 10 km cells: a flat grid road is about 1.07

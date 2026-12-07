@@ -196,7 +196,6 @@
   const dryIn = (state, c) => { const C = cal(state); return !!(C.drought && C.drought.year === state.year && (C.drought.regions || []).includes(S.regionOf(c))); };
   // The harvest this year: crop, drought, locusts.
   S.harvestMul = function (state, c) {
-    const C = cal(state);
     let m = 1;
     const k = cropOf(state, c);
     if (k != null) m *= SE.crop.mul[k];
@@ -208,7 +207,7 @@
   // What weighs on a city now: [{kind, label}].
   S.woesOf = function (state, c) {
     const out = [];
-    const w = c.woe || {}, C = cal(state);
+    const w = c.woe || {};
     const autumn = state.month <= 9;
     if (live(state, w.plague)) out.push({ kind: "plague", label: `역병 (석 달에 걸쳐 인구 -${Math.round(w.plague.toll * 100)}%)` });
     if (live(state, w.flood)) out.push({ kind: "flood", label: `홍수 (병역 인구 -${Math.round(SE.flood.manpower * 100)}%, 회복 없음)` });
