@@ -272,7 +272,7 @@
       const k = S.postOf(state, o);
       if (k) state.cities[o.city].posts[k] = null;
       o.force = to;
-      o.city = toRuler.city;
+      o.city = S.place(state, toRuler.city).owner === to ? toRuler.city : S.capitalOf(state, to) || toRuler.city; // the ruler may be away from his own land
       S.officersMoved(state);
       o.loyalty = 75;
       S.joinBond(state, o, S.BOND.join);

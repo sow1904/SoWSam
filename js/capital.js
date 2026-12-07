@@ -31,6 +31,16 @@
     f.capital = state.cities[rc] && state.cities[rc].owner === fid ? rc : biggest(own).id;
     return f.capital;
   };
+  // An officer who ended up in a place his force no longer holds (his city
+  // fell, or his force went over to another, while he was away as an envoy)
+  // goes to his force's capital.
+  S.rehome = function (state, o) {
+    if (!o || o.status !== "serving" || !o.force || o.transit) return;
+    const p = S.place(state, o.city);
+    if (p && p.owner === o.force) return;
+    const cap = S.capitalOf(state, o.force);
+    if (cap && cap !== o.city) { o.city = cap; S.officersMoved(state); }
+  };
   S.isCapital = (state, cid) => {
     const c = state.cities[cid];
     return !!(c && c.owner && S.capitalOf(state, c.owner) === cid);

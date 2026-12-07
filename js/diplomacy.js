@@ -264,7 +264,7 @@
       const made = alive(state, e.kind === "urge" ? e.to : e.from) === false;
       if (!made) for (const l of lines) say(state, e, l, e.from === state.playerForce ? "warn" : "sys");
       if (alive(state, e.from)) return turnBack(state, e, false);
-      if (o && o.transit === "e" + e.id) o.transit = null; // his force is gone into the other
+      if (o && o.transit === "e" + e.id) { o.transit = null; S.rehome(state, o); } // his force is gone into the other
       e.phase = "back";
       e.back = S.today(state);
       return;
@@ -346,7 +346,7 @@
       const fit = alive(state, e.from) && o && o.status === "serving" && o.force === e.from && o.transit === tag;
       if (!fit) {
         // The envoy died, or his force fell while he was away.
-        if (o && o.transit === tag) o.transit = null;
+        if (o && o.transit === tag) { o.transit = null; S.rehome(state, o); }
         if (e.phase !== "back" && alive(state, e.from)) pay(state, e.from, e.gold);
         continue;
       }
