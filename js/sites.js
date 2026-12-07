@@ -117,6 +117,41 @@
     for (const id of Object.keys(flags)) if (changed.has(S.countryOf(id))) delete flags[id];
   }
 
+  // ---------- pressure (압박) ----------
+  // A hostile flag on a 거점 of a city's country squeezes that city: its
+  // order sinks, its harvest shrinks, until the flag is taken down: by an own
+  // army passing (flagPass) or by the garrison riding out now and then.
+  // At most S.PRESSURE.max flags count for one city.
+  // why: the user's design (2026-12-07): marching through leaves something
+  // behind, the counterpart of the price of passing by (S.BYPASS).
+  S.PRESSURE = { order: 0.2, orderMin: 35, harvest: 0.02, max: 3, sweep: 25, sweepTroops: 1500 };
+  // Hostile flags standing in a city's country: {cityId: n}, worked out each month.
+  S.runSitePressure = function (state) {
+    const P = S.PRESSURE;
+    const map = {};
+    for (const id of Object.keys(state.siteFlags || {})) {
+      const c = state.cities[S.countryOf(id)];
+      if (!c || !c.owner || !hostile(state, state.siteFlags[id], c.owner)) continue;
+      // The garrison rides out against it.
+      if (c.troops >= P.sweepTroops && !(S.besieged && S.besieged(state, c.id)) && S.chance(state, P.sweep)) {
+        const by = state.siteFlags[id];
+        delete state.siteFlags[id];
+        if (c.owner === state.playerForce) S.addLog(state, `${c.name} 수비대가 ${S.placeName(state, id)}에 선 ${S.forceName(state, by)}의 깃발을 걷어 냈습니다.`, "info");
+        continue;
+      }
+      map[c.id] = (map[c.id] || 0) + 1;
+    }
+    for (const id of Object.keys(map)) {
+      const c = state.cities[id];
+      const n = Math.min(P.max, map[id]);
+      if (c.order > P.orderMin) c.order = Math.max(P.orderMin, c.order - P.order * n);
+      map[id] = n;
+    }
+    state.pressure = map;
+  };
+  // What the harvest keeps after pressure (1 with none).
+  S.pressureMul = (state, c) => 1 - S.PRESSURE.harvest * ((state.pressure && state.pressure[c.id]) || 0);
+
   // ---------- camps ----------
   S.campsOf = (state, fid) => Object.values(state.forts || {}).filter((f) => f.kind === "camp" && f.owner === fid);
   // A new, empty camp of force fid on a 거점.

@@ -1193,7 +1193,7 @@
   S.upkeep = (c) => Math.ceil(c.troops / S.ECON.upkeep);
   // The autumn harvest of a city (state: for the year's crop and locusts).
   S.harvestOf = (state, c) => Math.round((c.farm * 9 + c.pop / 50) * (0.5 + c.order / 200) * S.ECON.harvest * S.regionMul(c, "food") *
-    S.techMul(c, "irrigation", state) * (S.harvestMul ? S.harvestMul(state, c) : 1));
+    S.techMul(c, "irrigation", state) * (S.harvestMul ? S.harvestMul(state, c) : 1) * (S.pressureMul ? S.pressureMul(state, c) : 1));
   // Can the land of these cities feed n more soldiers for years to come:
   // a year's harvest and a share of the stores against a year's eating.
   S.canFeed = (state, cities, n) => {
@@ -1255,6 +1255,8 @@
     if (S.runRebellion) S.runRebellion(state);
     if (S.runVacant) S.runVacant(state); // vacant cities give themselves to their one neighbour (js/war.js)
     if (S.runStrife) S.runStrife(state);
+    if (S.runFieldPay) S.runFieldPay(state); // soldiers in the field are paid from the seat (js/corps.js)
+    if (S.runSitePressure) S.runSitePressure(state); // hostile flags squeeze the cities whose roads they stand on (js/sites.js)
     if (S.runHanPlot) S.runHanPlot(state);
     if (S.runStanding) S.runStanding(state); // merit, contentment, asking for seats (js/standing.js)
     if (S.runConduct) S.runConduct(state); // governors' ways, border raids, officers acting alone (js/conduct.js)
