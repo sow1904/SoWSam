@@ -21,6 +21,13 @@
     return out.join(" · ") || "-";
   }
 
+  // How long the corps' stores last at this month's rate (S.logistics).
+  function supply(fid, k) {
+    if (fid !== state.playerForce) return "-"; // what others hold is not known
+    const t = S.logisticsText(state, fid, k.n);
+    return `<span class="${t.level ? "bad" : ""}" title="${t.label}">${t.text}</span>`;
+  }
+
   UI.showCorps = function () {
     const fid = UI.viewForce();
     if (!fid || !state.forces[fid]) return;
@@ -34,14 +41,14 @@
       return `<tr><td>${UI.corpsFlag(k.n)} <b>${S.corpsName(k.n)}</b></td><td>${head ? head.name : "-"}${k.n === 1 ? " <span class=\"hint\">(군주)</span>" : ""}</td>` +
         `<td>${seat ? `<a data-action="goto" data-city="${seat.id}">${seat.name}</a>` : "-"}</td>` +
         `<td>${k.n === 1 ? (fid === state.playerForce && !S.spectating(state) ? "직접" : "군주") : S.CORPS.policies[k.policy]}</td>` +
-        `<td>${cities.length}</td><td>${seat ? seat.troops.toLocaleString() : "-"}</td><td>${status(fid, k)}</td><td>${btn}</td></tr>`;
+        `<td>${cities.length}</td><td>${seat ? seat.troops.toLocaleString() : "-"}</td><td>${supply(fid, k)}</td><td>${status(fid, k)}</td><td>${btn}</td></tr>`;
     }).join("");
     const homeless = fid === state.playerForce ? S.homelessArmies(state, fid) : [];
     UI.openModal(title(fid === state.playerForce ? "군단" : `${S.forceName(state, fid)} 군단`) +
       `<p class="hint">세력의 땅을 군단으로 나눕니다. 1군단은 군주가 직접 이끌고 수도가 치소입니다. 다른 군단은 도독에게 모두 맡깁니다. ` +
       `군단 도시의 병사·군량·금은 군단 치소로 모이고(치소는 남는 금의 절반을 수도로 보냅니다), 군단의 주력군은 치소에 모여 방침대로 싸웁니다. ` +
       `적의 침공은 그 땅의 군단이 맞섭니다. 빼앗은 도시는 빼앗은 군단에 들어갑니다.</p>` +
-      `<table><tr><th>군단</th><th>도독</th><th>치소</th><th>방침</th><th>도시</th><th>주력군</th><th>상태</th><th></th></tr>${rows}</table>` +
+      `<table><tr><th>군단</th><th>도독</th><th>치소</th><th>방침</th><th>도시</th><th>주력군</th><th title="이 달 수지대로 가면 군단의 군량·금이 몇 개월 버티는지">병참</th><th>상태</th><th></th></tr>${rows}</table>` +
       (homeless.length ? `<p class="hint">해체한 군단의 주력군 ${homeless.reduce((s, m) => s + m.troops, 0).toLocaleString()}명이 수도로 가고 있습니다. 새 군단을 세우면 이 병사들을 그 군단으로 돌릴 수 있습니다.</p>` : "") +
       `<div class="footer">${rule ? `<button data-action="corpsEdit" data-n="0">새 군단 세우기</button>` : ""}<button class="primary" data-action="close">닫기</button></div>`);
   };
