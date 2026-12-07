@@ -36,12 +36,14 @@
     slander: 30, // % the man proved right slanders the one who led the call
     unheard: { voice: 30, stance: -0.4, op: -3 }, // strong voices overruled by the player
     propose: { chance: 25, stance: 0.3, odds: 1.1, answer: 1, adopt: { merit: 3, op: 5 }, refuse: { op: -4 }, lapse: { op: -2 } },
-    answer: { more: 0.3, mul: 1.3, less: -0.2, cut: 0.5 }, // 맞대응: how much of the planned relief is sent, by the court's leaning
+    answer: { more: 0.3, mul: 1, less: -0.2, cut: 0.5 }, // 맞대응: how much of the planned relief is sent, by the court's leaning
     appoint: { near: 12, margin: 0.1, lose: { op: -5, content: -4 }, win: { bond: 2 } }, // 임명: a rival within `near` of the fittest is heard
     han: { swing: 40, abdicate: -0.3 }, // 헌제: % points a court's leaning moves the chance to grant a request; the lean below which a lord declines the throne
-    keep: 8, // council records kept per force
+    keep: 8, // council records kept per force (wars, peace, surrender)
+    keepMinor: 4, // and of the minor matters (answer, appoint, han)
     open: 8, // months an expedition's record waits for its outcome
   };
+  const MINOR = ["answer", "appoint", "han"];
   const now = (state) => S.monthsElapsed(state);
   const rulerOf = (state, fid) => (fid && state.forces[fid] ? state.officers[state.forces[fid].ruler] : null);
   const playerRuns = (state, fid) => fid === state.playerForce && !S.spectating(state);
@@ -188,7 +190,11 @@
       adopted, by: by || null, lead: null, result: null };
     f.councils = f.councils || [];
     f.councils.unshift(rec);
-    if (f.councils.length > K.keep) f.councils.length = K.keep;
+    // The minor matters (relief, seats, the emperor's asks) have a short
+    // list of their own, so they do not push the wars and peaces out of it.
+    const minor = (r) => MINOR.includes(r.kind);
+    let major = 0, small = 0;
+    f.councils = f.councils.filter((r) => (minor(r) ? ++small <= K.keepMinor : ++major <= K.keep));
     return rec;
   }
   S.councilsOf = (state, fid) => (state.forces[fid] && state.forces[fid].councils) || [];
@@ -510,7 +516,7 @@
   // ---------- each month ----------
   // ---------- 맞대응 ----------
   // A computer force answering an invasion: how much of the planned relief
-  // the court sends. {mul} (1.3 when it is for it, 0.5 when against, else 1),
+  // the court sends. {mul} (0.5 when it is against, else 1),
   // or null with no council. q: {foe, target, ratio, head}.
   S.convenAnswer = function (state, fid, q) {
     const d = S.debate(state, fid, Object.assign({ kind: "answer" }, q));
