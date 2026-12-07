@@ -380,7 +380,8 @@
     const recs = S.councilsOf(state, me).map((r) => {
       const foe = state.forces[r.foe] ? S.forceName(state, r.foe) : "?";
       const what = r.kind === "war" ? `${r.target ? S.place(state, r.target).name : "?"} 출정` : r.kind === "surrender" ? `${foe}에 항복`
-        : r.kind === "accept" ? `${foe}의 귀순 받기` : `${foe}과 강화`;
+        : r.kind === "accept" ? `${foe}의 귀순 받기` : r.kind === "answer" ? `${r.target ? S.place(state, r.target).name : "?"} 구원`
+        : r.kind === "appoint" ? `${state.officers[r.target] ? state.officers[r.target].name : "?"} 임명` : r.kind === "han" ? (r.abdicate ? "헌제의 선양" : "헌제의 청") : `${foe}과 강화`;
       const nm = (ids) => ids.map((id) => state.officers[id] && state.officers[id].name).filter(Boolean).join("·") || "-";
       return `<tr><td>${r.stamp[0]}.${r.stamp[1]}</td><td>${what}</td><td>${S.supportLabel(r.support)}</td><td>${nm(r.pro)}</td><td>${nm(r.con)}</td>` +
         `<td>${r.adopted ? (r.by === "player" ? "군주 결정" : "채택") : '<span class="hint">부결</span>'}</td><td>${RES[r.result] || (r.adopted && r.kind === "war" ? "진행 중" : "-")}</td></tr>`;

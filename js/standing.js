@@ -324,8 +324,17 @@
     const open = S.openSeats(state, fid).slice().sort((a, b) => S.offValue(state, fid, b) - S.offValue(state, fid, a));
     for (const off of open) {
       if (S.holder(state, fid, off.key)) continue;
-      const pick = S.officeCandidates(state, fid, off.key).find((o) => !S.officeOf(state, o));
+      const list = S.officeCandidates(state, fid, off.key).filter((o) => !S.officeOf(state, o));
+      let pick = list[0];
       if (!pick) continue;
+      // A rival of another faction almost as fit: the court chooses (js/council.js).
+      if (S.convenAppoint && list.length > 1) {
+        const facs = S.factions(state, fid);
+        const mine = facs.find((g) => g.members.includes(pick));
+        const near = S.COUNCIL.appoint.near;
+        const cand = list.slice(1).find((o) => S.officeFit(state, fid, o, off.key) >= S.officeFit(state, fid, pick, off.key) - near && !(mine && mine.members.includes(o)));
+        if (cand) pick = S.convenAppoint(state, fid, pick, cand, facs);
+      }
       seat(state, fid, off.key, pick);
       out.push([off, pick]);
     }

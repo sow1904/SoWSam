@@ -326,8 +326,13 @@
     const ruler = rulerOf(state, fid);
     const nerve = S.hasTrait(ruler, "과감") ? 0.8 : S.hasTrait(ruler, "신중") ? 1.2 : 1;
     const spare = Math.floor(S.marchable(cap) - Math.max(W.expedition.guardMin, cap.troops * W.expedition.guard));
-    const send = Math.min(spare, Math.round(m.troops * W.answer.over));
+    let send = Math.min(spare, Math.round(m.troops * W.answer.over));
     if (send < 2000 || send + t.troops * 0.5 < m.troops * nerve) return note("answer: too weak");
+    // The court weighs it (js/council.js): sent in full, a third more, or half.
+    const head = S.cityHead && S.cityHead(state, t);
+    const verdict = S.convenAnswer && S.convenAnswer(state, fid, { foe: m.force, target: t.id, ratio: (send + t.troops * 0.5) / Math.max(1, m.troops * nerve), head: head && head.id });
+    if (verdict) send = Math.min(spare, Math.round(send * verdict.mul));
+    if (send < 2000) return note("answer: court held back");
     const idle = S.idle(state, capId).sort((a, x) => S.leadScore(state, x) - S.leadScore(state, a));
     if (idle.length < 1) return note("answer: no officer");
     const team = idle.slice(0, Math.min(S.MAX_SORTIE_OFFICERS, Math.max(1, idle.length - 1)));

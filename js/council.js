@@ -36,6 +36,9 @@
     slander: 30, // % the man proved right slanders the one who led the call
     unheard: { voice: 30, stance: -0.4, op: -3 }, // strong voices overruled by the player
     propose: { chance: 25, stance: 0.3, odds: 1.1, answer: 1, adopt: { merit: 3, op: 5 }, refuse: { op: -4 }, lapse: { op: -2 } },
+    answer: { more: 0.3, mul: 1.3, less: -0.2, cut: 0.5 }, // 맞대응: how much of the planned relief is sent, by the court's leaning
+    appoint: { near: 12, margin: 0.1, lose: { op: -5, content: -4 }, win: { bond: 2 } }, // 임명: a rival within `near` of the fittest is heard
+    han: { swing: 40, abdicate: -0.3 }, // 헌제: % points a court's leaning moves the chance to grant a request; the lean below which a lord declines the throne
     keep: 8, // council records kept per force
     open: 8, // months an expedition's record waits for its outcome
   };
@@ -121,7 +124,39 @@
     if (q.foe) s += clamp(S.opinion(state, o, rulerOf(state, q.foe)) / 120, -0.4, 0.3) + (S.rel(state, o.force, q.foe) - 50) / 200;
     return clamp(s, -1, 1);
   }
-  const STANCE = { war: warStance, peace: peaceStance, surrender: surrenderStance, accept: acceptStance };
+  // 맞대응: how much of the main army to send to a city under attack. Those
+  // who want land and fame, and the city's own head, are for sending; the
+  // cautious would hold the garrison. The able read the odds (q.ratio: what
+  // would be sent against the attackers).
+  function answerStance(state, o, q) {
+    const a = S.ambitionOf(state, o);
+    const f = state.forces[o.force];
+    let s = 0.2 * a.land + 0.25 * a.rise - 0.15 * a.safety * (1 + (f.weariness || 0) / 50);
+    s += clamp((q.ratio - 1) * o.strat / 100, -0.4, 0.4);
+    if (S.hasTrait(o, "과감")) s += 0.2;
+    if (S.hasTrait(o, "신중")) s -= 0.2;
+    if (q.head === o.id) s += 0.4;
+    return clamp(s - 0.3, -1, 1);
+  }
+  // 임명: for q.cand (the rival) against q.pick (the fittest). Men back their
+  // own faction and those they hold dear.
+  function appointStance(state, o, q) {
+    const a = state.officers[q.cand], b = state.officers[q.pick];
+    if (!a || !b) return 0;
+    const own = (x) => (q.facs.find((g) => g.members.includes(o)) || { members: [] }).members.includes(x) ? 1 : 0;
+    return clamp((S.tieOf(o, a) - S.tieOf(o, b)) / 80 + 0.5 * (own(a) - own(b)) - (o === a ? -0.6 : o === b ? 0.6 : 0), -1, 1);
+  }
+  // 헌제: grant what the emperor asks (q.cost: the share of the capital's stores)
+  // or accept his throne (q.abdicate). The Han-minded are for it, the
+  // land-hungry and ambitious weigh the cost.
+  function hanStance(state, o, q) {
+    const a = S.ambitionOf(state, o);
+    let s = 0.55 * a.han - 0.2 * a.land - 0.1 * a.rise + (q.abdicate ? -0.15 : 0.2);
+    if (q.abdicate) s += 0.25 * a.rise * (S.hasTrait(o, "야심") ? 1 : 0.3);
+    else s -= (q.cost || 0) * 0.4;
+    return clamp(s, -1, 1);
+  }
+  const STANCE = { war: warStance, peace: peaceStance, surrender: surrenderStance, accept: acceptStance, answer: answerStance, appoint: appointStance, han: hanStance };
   // The player's character speaks as the player says (js/persona.js): "war" or "peace".
   function playerStance(state, o, kind) {
     if (!S.isPlayer || !S.isPlayer(state, o) || !state.persona) return null;
@@ -473,6 +508,47 @@
   };
 
   // ---------- each month ----------
+  // ---------- 맞대응 ----------
+  // A computer force answering an invasion: how much of the planned relief
+  // the court sends. {mul} (1.3 when it is for it, 0.5 when against, else 1),
+  // or null with no council. q: {foe, target, ratio, head}.
+  S.convenAnswer = function (state, fid, q) {
+    const d = S.debate(state, fid, Object.assign({ kind: "answer" }, q));
+    if (!d.seats.length) return null;
+    const r = rulerOf(state, fid);
+    const sup = d.support + S.traitsOf(r).reduce((s, t) => s + (K.temper[t] || 0), 0);
+    const A = K.answer;
+    const mul = sup >= A.more ? A.mul : sup < A.less ? A.cut : 1;
+    record(state, fid, { kind: "answer", foe: q.foe, target: q.target }, d, mul >= 1, "ai");
+    if (mul < 1) S.addLog(state, `${S.forceName(state, fid)} 조정이 ${S.place(state, q.target).name} 구원을 두고 다투어 절반만 보내기로 했습니다(${lineOf(state, d)}).`,
+      q.foe === state.playerForce ? "info" : "strife");
+    return { mul };
+  };
+  // ---------- 임명 ----------
+  // An empty seat: the fittest man (pick) against his closest rival from
+  // another faction (cand). Returns the one the court chooses.
+  S.convenAppoint = function (state, fid, pick, cand, facs) {
+    const A = K.appoint;
+    const d = S.debate(state, fid, { kind: "appoint", pick: pick.id, cand: cand.id, facs });
+    if (!d.seats.length) return pick;
+    const r = rulerOf(state, fid);
+    const sup = d.support + S.traitsOf(r).reduce((s, t) => s + (K.temper[t] || 0), 0);
+    const alt = sup >= A.margin;
+    record(state, fid, { kind: "appoint", foe: null, target: alt ? cand.id : pick.id }, d, alt, "ai");
+    const win = alt ? cand : pick, lose = alt ? pick : cand;
+    for (const g of facs) if (g.members.includes(win)) for (const o of g.members) S.bondAdd(state, o, A.win.bond);
+    S.opAdd(lose, r, A.lose.op);
+    lose.content = clamp((lose.content ?? 50) + A.lose.content, 0, 100);
+    return win;
+  };
+  // ---------- 헌제 ----------
+  // The court's leaning on the emperor's request or throne, -1..1 (0 with no council).
+  S.hanLeaning = function (state, fid, q) {
+    const d = S.debate(state, fid, Object.assign({ kind: "han" }, q));
+    if (!d.seats.length) return 0;
+    record(state, fid, { kind: "han", foe: null, target: null, abdicate: !!q.abdicate }, d, d.support >= 0, "ai");
+    return d.support;
+  };
   S.runCouncil = function (state) {
     const t = now(state);
     for (const a of (state.proposals || []).filter((x) => x.until <= t)) {

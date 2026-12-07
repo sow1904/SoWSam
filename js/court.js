@@ -85,6 +85,11 @@
     return kinds[Math.floor(S.rand(state) * kinds.length)];
   }
   S.demandCargo = (d) => [d.gold && `금 ${d.gold}`, d.food && `군량 ${d.food}`].filter(Boolean).join(", ");
+  // What a request takes, as a share of the capital's stores (0..1).
+  const demandShare = (state, d) => {
+    const c = state.cities[state.emperor];
+    return Math.min(1, ((d.gold || 0) / Math.max(1, c.gold) + (d.food || 0) / Math.max(1, c.food)) / 2);
+  };
   S.canPayDemand = (state, d) => {
     const c = state.cities[state.emperor];
     return c.gold >= (d.gold || 0) && c.food >= (d.food || 0);
@@ -322,7 +327,7 @@
       if (mine) {
         han.pending = { type: "abdicate" };
         S.addLog(state, "헌제가 제위를 물려주겠다는 조서를 내렸습니다.", "sys");
-      } else if (ruler.han !== "H" && !S.hasTrait(ruler, "무욕")) {
+      } else if (ruler.han !== "H" && !S.hasTrait(ruler, "무욕") && S.hanLeaning(state, h, { abdicate: true }) >= S.COUNCIL.han.abdicate) {
         abdicate(state, h);
       } else {
         addFavor(state, 5); // a loyalist declines
@@ -336,7 +341,7 @@
         if (mine) {
           han.pending = Object.assign({ type: "demand" }, d);
           S.addLog(state, `헌제가 ${S.josa(d.label, "을", "를")} 청했습니다. (${S.demandCargo(d)})`, "sys");
-        } else if (S.canPayDemand(state, d) && S.chance(state, { H: 90, U: 65, N: 35 }[ruler.han] + Math.max(0, 50 - han.favor))) {
+        } else if (S.canPayDemand(state, d) && S.chance(state, clamp({ H: 90, U: 65, N: 35 }[ruler.han] + Math.max(0, 50 - han.favor) + S.hanLeaning(state, h, { cost: demandShare(state, d) }) * S.COUNCIL.han.swing, 5, 98))) {
           payDemand(state, d);
         } else {
           addFavor(state, -S.COURT.refuse);
