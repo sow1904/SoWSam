@@ -134,6 +134,38 @@
     }
   };
 
+  // ---------- field pay (출정 봉급) ----------
+  // Soldiers on the march or in battle leave their city's rolls, so they cost
+  // no gold at all today. Now the corps they marched from (its seat) pays
+  // them each month, a half more than at home (the campaign allowance). A seat
+  // short of gold pays what it has; the arrears wear the army down (the
+  // force's weariness).
+  // why: the user's design (docs/redesign.md 7.1): the main army is held by
+  // food and pay, and a long siege should cost more than a short one.
+  S.FIELDPAY = { mult: 1.5, arrears: 0 };
+  S.fieldMen = function (state, fid, n) {
+    const mine = (x) => x && x.force === fid && (x.corps || 1) === (n || 1) ? x.troops || 0 : 0;
+    return (state.marches || []).reduce((s, m) => s + mine(m), 0) + (state.battles || []).reduce((s, b) => s + mine(b.att) + mine(b.relief), 0);
+  };
+  S.runFieldPay = function (state) {
+    const P = S.FIELDPAY;
+    for (const f of Object.values(state.forces)) {
+      if (!f.alive) continue;
+      for (const k of S.corpsList(state, f.id)) {
+        const men = S.fieldMen(state, f.id, k.n);
+        const seat = state.cities[k.seat];
+        if (!men || !seat || seat.owner !== f.id) continue;
+        const pay = Math.ceil(men / S.ECON.upkeep * P.mult);
+        const paid = Math.min(seat.gold, pay);
+        seat.gold -= paid;
+        if (paid < pay) {
+          f.weariness = Math.min(100, (f.weariness || 0) + P.arrears);
+          if (f.id === state.playerForce) S.addLog(state, `${S.corpsName(k.n)}이 출정한 병사들의 봉급 ${pay - paid}금을 못 주었습니다.`, "warn");
+        }
+      }
+    }
+  };
+
   // ---------- wars of all corps ----------
   S.anyBroken = (state, fid) => S.corpsList(state, fid).some((k) => (k.rec.brokenUntil || 0) > months(state));
   S.warAgainst = (state, fid, foe) => {
