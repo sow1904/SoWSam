@@ -91,6 +91,49 @@
   // Is the corps run by its 도독 (not the player's own hand)?
   S.corpsRunsItself = (state, fid, n) => fid !== state.playerForce || (n && n > 1) || S.spectating(state);
 
+  // ---------- logistics (병참) ----------
+  // How long a corps can keep its men fed and paid from what its land makes
+  // and what lies in its stores: the months until the stores run out at this
+  // month's rate (no end while the harvest and the taxes cover the cost).
+  // Every soldier counts, in the cities, on the march and in battle.
+  // {men, gold: {flow, stock, months}, food: {...}, months, level: 0 ok,
+  // 1 short (under L.short months), 2 bare (under L.bare)}.
+  // why: the user's design (docs/redesign.md 7.1): the main army is held back
+  // by food and pay. A realm that runs dry loses 5-10% of a city's men at once
+  // (S.endMonth); this shows the end coming. Nothing here changes the rules.
+  S.LOGISTICS = { short: 3, bare: 1 };
+  S.logistics = function (state, fid, n) {
+    const realm = S.corpsCities(state, fid, n);
+    const men = S.corpsMen(state, fid, n, realm);
+    const L = S.LOGISTICS;
+    const side = (flow, stock) => ({ flow: Math.round(flow), stock: Math.round(stock), months: flow < 0 ? Math.round(stock / -flow * 10) / 10 : Infinity });
+    const gold = side(realm.reduce((s, c) => s + S.income(c) - S.salaries(c), 0) - Math.ceil(men / S.ECON.upkeep) - (S.portsUpkeep ? S.portsUpkeep(state, realm) : 0),
+      realm.reduce((s, c) => s + c.gold, 0));
+    const food = side(realm.reduce((s, c) => s + S.harvestOf(state, c) / 12, 0) - S.foodUse(men), realm.reduce((s, c) => s + c.food, 0));
+    const months = Math.min(gold.months, food.months);
+    return { men, gold, food, months, level: months < L.bare ? 2 : months < L.short ? 1 : 0, tight: gold.months < food.months ? "금" : "군량" };
+  };
+  S.logisticsText = function (state, fid, n) {
+    const g = S.logistics(state, fid, n);
+    const m = (x) => (x.months === Infinity ? "넉넉" : `${x.months}개월`);
+    return { level: g.level, text: `군량 ${m(g.food)} · 금 ${m(g.gold)}`, label: ["충분", "부족", "결핍"][g.level] };
+  };
+  // Each month the player's corps whose stores run short are told of it, once
+  // each time the state worsens.
+  S.runLogistics = function (state) {
+    const f = state.forces[state.playerForce];
+    if (!f || !f.alive || S.spectating(state)) return;
+    const seen = (f.supplyLevel = f.supplyLevel || {});
+    for (const k of S.corpsList(state, f.id)) {
+      const g = S.logistics(state, f.id, k.n);
+      const was = seen[k.n] || 0;
+      seen[k.n] = g.level;
+      if (g.level > was) {
+        S.addLog(state, `${S.corpsLabel(state, f.id, k.n)}의 ${g.tight}이 ${g.level === 2 ? "곧 바닥납니다" : "모자라 갑니다"} (${g.tight === "금" ? g.gold.months : g.food.months}개월분).`, g.level === 2 ? "warn" : "info");
+      }
+    }
+  };
+
   // ---------- wars of all corps ----------
   S.anyBroken = (state, fid) => S.corpsList(state, fid).some((k) => (k.rec.brokenUntil || 0) > months(state));
   S.warAgainst = (state, fid, foe) => {
@@ -330,6 +373,7 @@
   // city, a lost head is replaced, a corps with no land is gone. Seats send
   // gold on to the capital. Computer forces cut new corps once a year.
   S.runCorps = function (state) {
+    if (S.runLogistics) S.runLogistics(state);
     for (const f of Object.values(state.forces)) {
       if (!f.alive || !listOf(f).length) continue;
       for (const k of listOf(f).slice()) {
