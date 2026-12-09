@@ -1257,6 +1257,7 @@
     if (S.runStrife) S.runStrife(state);
     if (S.runFieldPay) S.runFieldPay(state); // soldiers in the field are paid from the seat (js/corps.js)
     if (S.runSitePressure) S.runSitePressure(state); // hostile flags squeeze the cities whose roads they stand on (js/sites.js)
+    if (S.runSiteYield) S.runSiteYield(state); // a 거점's yield goes to the force that holds it (js/sites.js)
     if (S.runHanPlot) S.runHanPlot(state);
     if (S.runStanding) S.runStanding(state); // merit, contentment, asking for seats (js/standing.js)
     if (S.runConduct) S.runConduct(state); // governors' ways, border raids, officers acting alone (js/conduct.js)

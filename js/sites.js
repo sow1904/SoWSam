@@ -6,7 +6,7 @@
 // a foreign country (the country of a city, js/gridgame.js); it then carries
 // that army's flag. A march through its own (or an ally's) country takes
 // such flags down, and so does a change of hands of the country's city.
-// For now a flag only shows who last held the road there.
+// The holder of a flag takes the 거점's yield (S.SITE_YIELD).
 //
 // Camps (진, 야전 주둔군): a temporary stronghold on a 거점, the only place
 // one can be pitched. A convoy (수송) to an empty 거점 pitches one there; an
@@ -151,6 +151,61 @@
   };
   // What the harvest keeps after pressure (1 with none).
   S.pressureMul = (state, c) => 1 - S.PRESSURE.harvest * ((state.pressure && state.pressure[c.id]) || 0);
+
+  // ---------- yield (산물) ----------
+  // A 거점 gives its holder a little each month, by what the place was known
+  // for: horses of the steppe seats, iron of the old smelting towns, timber
+  // of the mountain commanderies, gold of the far south; a few plain seats
+  // give gold from trade. Waypoints and battlefields (가정, 장판, 서향 ...)
+  // give nothing. The holder is the owner of the country's city, unless a
+  // hostile flag (or camp) stands there: then the flag's force holds it.
+  // A foreign holder is paid at its nearest own city within S.SITE_YIELD.reach
+  // days by road; the owner of the country gets nothing while it is held.
+  // why: the user's design (2026-12-08): a held 거점 is a bonus resource
+  // (the bonus of 보급·진 is for later).
+  S.SITE_YIELD = {
+    amount: { wood: 100, iron: 80, horse: 40, gold: 30 }, // a month; a city makes about 400 / 320 / 90 / 100
+    reach: 20,
+    kinds: {
+      horse: ["sinheung", "seopyeong", "seogun", "sanggok", "eoyang", "ubukpyeong", "changryeo", "anjeong", "bukji", "naman", "gwangwi", "dapjung"],
+      iron: ["mudo", "joguk", "jungsan", "nangya", "seongyang", "donggwan", "nakan", "anpyeong"],
+      wood: ["gisan", "eumpyeong", "gangyu", "geonwi", "paseo", "jaedong", "bureung", "sangyong", "seoseong", "namhyang", "sindo", "payang", "yeoreung", "gichun"],
+      gold: ["juje", "hanga", "happo", "gujin", "ulrim", "yangguk", "jinguk", "noguk", "dongpyeong", "imseong", "jebuk", "jeeum", "cheongha", "gangyang"],
+    },
+  };
+  const YIELD_OF = {};
+  for (const [k, ids] of Object.entries(S.SITE_YIELD.kinds)) for (const id of ids) YIELD_OF[id] = k;
+  // What a 거점 yields: "wood" | "iron" | "horse" | "gold" | null.
+  S.siteYieldKind = (id) => YIELD_OF[id] || null;
+  S.siteYieldText = (id) => { const k = YIELD_OF[id]; return k ? `${k === "gold" ? "금" : S.RESOURCES[k]} 월 ${S.SITE_YIELD.amount[k]}` : ""; };
+  // The force that holds a 거점 now (null: no one, the country is empty).
+  S.siteHolder = function (state, id) {
+    const home = state.cities[S.countryOf(id)];
+    if (!home || !home.owner) return null;
+    const flag = (state.siteFlags || {})[id];
+    return flag && hostile(state, flag, home.owner) ? flag : home.owner;
+  };
+  S.runSiteYield = function (state) {
+    if (!gridOn()) return;
+    const Y = S.SITE_YIELD;
+    for (const id of Object.keys(YIELD_OF)) {
+      const fid = S.siteHolder(state, id);
+      if (!fid || !state.forces[fid] || !state.forces[fid].alive) continue;
+      const home = state.cities[S.countryOf(id)];
+      let to = home.owner === fid ? home : null;
+      if (!to) {
+        let best = Infinity;
+        for (const c of S.citiesOf(state, fid)) {
+          const r = S.route(state, id, c.id, "cargo");
+          if (r && r.days <= Y.reach && r.days < best) { best = r.days; to = c; }
+        }
+      }
+      if (!to) continue;
+      const k = YIELD_OF[id];
+      if (k === "gold") to.gold += Y.amount.gold;
+      else if (to.res) to.res[k] = Math.min(S.resCap(to, k), to.res[k] + Y.amount[k]);
+    }
+  };
 
   // ---------- camps ----------
   S.campsOf = (state, fid) => Object.values(state.forts || {}).filter((f) => f.kind === "camp" && f.owner === fid);

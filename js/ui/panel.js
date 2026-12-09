@@ -196,7 +196,7 @@
     return `<h3>길로 이어진 곳</h3><div class="links">${S.links(state, p.id).map((n) => {
       const nc = S.place(state, n);
       // A 거점 of the terrain grid (js/gridgame.js) is only a point on the road for now.
-      if (S.isSite && S.isSite(n) && !S.isFort(state, n)) return `<button data-action="select" data-city="${n}" title="거점: 누구나 지나가는 길 위의 지점">${nc.name} (거점)</button>`;
+      if (S.isSite && S.isSite(n) && !S.isFort(state, n)) return `<button data-action="select" data-city="${n}" title="거점: 누구나 지나가는 길 위의 지점. 차지한 세력이 산물을 얻습니다">${nc.name} (거점)</button>`;
       return `<button data-action="select" data-city="${n}" style="border-left:4px solid ${UI.forceColor(nc.owner)}">${nc.name}${S.isFort(state, n) ? " (" + S.FORT_KINDS[nc.kind] + ")" : ""} ${UI.troopsText(nc, true)}</button>`;
     }).join("")}</div>`;
   }
@@ -317,7 +317,7 @@
       (own && c.unrest ? `<p class="bad">호족들이 둔전에 반발해 들고일어났습니다. 둔전이 멈추고 매달 치안이 떨어집니다. <button data-action="unrest">처리</button></p>` : "") +
       (UI.woeLine ? UI.woeLine(c) : "");
   }
-  // A 거점 of the terrain grid: for now only a point on the roads.
+  // A 거점 of the terrain grid: a point on the roads that yields a little to its holder.
   function siteSummary(n) {
     const G = S.MAP.grid, home = S.countryOf(n.id);
     const kind = { pass: "관문 터", fort: "요새 터" }[n.siteKind] || "거점";
@@ -327,11 +327,12 @@
     }).join("");
     const flag = S.siteFlag && S.siteFlag(state, n.id);
     return `<h2>${n.name}<span class="badge"${flag ? ` style="--force:${UI.forceColor(flag)}"` : ""}>${kind}${flag ? " · " + S.forceName(state, flag) + " 깃발" : ""}</span></h2>` +
-      `<div class="cinfo"><div>소속: ${home && state.cities[home] ? state.cities[home].name : "없음"}</div></div>` +
+      `<div class="cinfo"><div>소속: ${home && state.cities[home] ? state.cities[home].name : "없음"}</div>` +
+      (S.siteYieldText && S.siteYieldText(n.id) ? `<div>산물: ${S.siteYieldText(n.id)}${S.siteHolder && S.siteHolder(state, n.id) ? " (차지한 세력: " + S.forceName(state, S.siteHolder(state, n.id)) + ")" : ""}</div>` : "") + `</div>` +
       `<h3>이어진 길</h3><div class="links">${roads}</div>` +
       `<p class="hint">길 위의 지점입니다. 진이 없으면 어느 세력이든 지나갈 수 있습니다. ` +
       `다른 세력의 땅에서 군대가 지나가면 그 군대의 깃발이 서고, 자기 땅으로 지나가거나 이 땅의 성 주인이 바뀌면 내려갑니다. ` +
-      `수송 명령으로 병사를 보내면 이곳에 진을 칩니다.</p>`;
+      `수송 명령으로 병사를 보내면 이곳에 진을 칩니다. 산물이 있는 거점은 깃발을 세운 세력(자기 땅이면 성 주인)이 매달 얻습니다.</p>`;
   }
   // A camp (진) on a 거점 (js/sites.js).
   function campSummary(f) {
