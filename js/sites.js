@@ -152,6 +152,36 @@
   // What the harvest keeps after pressure (1 with none).
   S.pressureMul = (state, c) => 1 - S.PRESSURE.harvest * ((state.pressure && state.pressure[c.id]) || 0);
 
+  // ---------- supply link (보급선) ----------
+  // A besieging army is fed from its base, the last own place on its road
+  // (S.marchBase: a city taken, a stronghold or a camp of its own counts).
+  // Between the base and the target the road must hold no place of the foe:
+  // not an enemy city, stronghold or camp, and no 거점 under an enemy flag
+  // or in an enemy country that has not our flag on it. While it does, the
+  // link is broken: the depot is not refilled and morale ebbs a day
+  // (S.SUPPLY.broken), once the depot is empty the hunger takes over
+  // (js/battle.js feedBesiegers). Mend it by taking the place, or by
+  // marching the road again to raise a flag or a camp.
+  // why: the user's design (2026-12-09): the supply line is the road of
+  // held places, not a die.
+  S.SUPPLY = { broken: 1 }; // morale a day while the link is broken and the depot still holds
+  S.supplyBreak = function (state, path, fid) {
+    if (!gridOn() || !path || path.length < 3) return null;
+    const from = path.indexOf(S.marchBase(state, path, fid));
+    for (let i = Math.max(0, from) + 1; i < path.length - 1; i++) {
+      const id = path[i], p = S.place(state, id);
+      if (!p) continue;
+      if (S.isSite(id) && !state.forts[id]) {
+        const flag = (state.siteFlags || {})[id];
+        if (flag === fid) continue;
+        if (flag && hostile(state, fid, flag)) return id;
+        const home = state.cities[S.countryOf(id)];
+        if (home && hostile(state, fid, home.owner)) return id;
+      } else if (hostile(state, fid, p.owner)) return id;
+    }
+    return null;
+  };
+
   // ---------- yield (산물) ----------
   // A 거점 gives its holder a little each month, by what the place was known
   // for: horses of the steppe seats, iron of the old smelting towns, timber
