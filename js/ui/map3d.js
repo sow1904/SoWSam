@@ -305,6 +305,13 @@ function setup() {
     g.fillText("⚔", 32, 34);
   }));
 
+  const stopTex = () => once("supplyStop", () => canvasTex(64, 64, (g) => {
+    g.fillStyle = "#e0281e"; g.strokeStyle = "#fff"; g.lineWidth = 5;
+    g.beginPath(); g.arc(32, 32, 26, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.lineWidth = 8; g.lineCap = "round";
+    g.beginPath(); g.moveTo(21, 21); g.lineTo(43, 43); g.moveTo(43, 21); g.lineTo(21, 43); g.stroke();
+  }));
+
   // ---------- sprites ----------
   // Buildings are drawn to the land's scale (world units = picture pixels):
   // they grow as the camera comes down (the user's choice: no size change by
@@ -317,7 +324,7 @@ function setup() {
     }
     return spriteMats.get(key);
   }
-  const groups = { rings: new THREE.Group(), build: new THREE.Group(), marks: new THREE.Group(), arrows: new THREE.Group(), march: new THREE.Group() };
+  const groups = { rings: new THREE.Group(), build: new THREE.Group(), marks: new THREE.Group(), arrows: new THREE.Group(), march: new THREE.Group(), supply: new THREE.Group() };
   for (const g of Object.values(groups)) scene.add(g);
   const pools = {};
   // A pool of objects per kind: each render takes them in turn, hides the rest.
@@ -510,7 +517,7 @@ function setup() {
     view.pano = UI.panorama = on;
     document.body.classList.toggle("panorama", on);
     hideTip();
-    for (const g of [groups.arrows, groups.rings, groups.march]) g.visible = !on;
+    for (const g of [groups.arrows, groups.rings, groups.march, groups.supply]) g.visible = !on;
     view.d = view.goal = MAX_D;
     placeCamera();
     redraw();
@@ -598,6 +605,7 @@ function setup() {
     if (seasonStep(dt)) redraw();
     if (hiStep(dt)) redraw();
     if (move && arrowsAt && Math.abs(view.d / arrowsAt - 1) > 0.12) drawArrows(); // arrows keep their width on screen
+    if (move && supplyAt && Math.abs(view.d / supplyAt - 1) > 0.12 && state) drawSupply(UI.supplyLines(state));
   }
   function frame(now) {
     if (!M3.on) { last = now; return; }
@@ -784,6 +792,55 @@ function setup() {
     redraw();
   }
 
+  // ---------- supply lines (보급선) ----------
+  // Dashes lying on the land along the roads (UI.supplyLines), gold while the
+  // siege is fed and red past the break; their width stays the same on
+  // screen. Built anew only when the lines or the zoom change.
+  const SUPPLY = { px: 3, dash: 9, gap: 6, lift: 0.6 }; // screen pixels; the lift in map units
+  const supplyMats = [[0x15161f, 0.6], [0xffe08a, 1], [0xe0281e, 1]].map(([color, opacity]) =>
+    new THREE.MeshBasicMaterial({ color, opacity, side: THREE.DoubleSide, transparent: true, depthTest: false, depthWrite: false }));
+  let supplyKey = "", supplyAt = 0;
+  function drawSupply(sup) {
+    const key = JSON.stringify(sup.lines);
+    if (key === supplyKey && (!supplyAt || Math.abs(view.d / supplyAt - 1) <= 0.12)) return;
+    supplyKey = key;
+    for (const o of [...groups.supply.children]) { o.geometry.dispose(); groups.supply.remove(o); }
+    supplyAt = sup.lines.length ? view.d : 0;
+    const u = 1 / pxPerUnit(), on = SUPPLY.dash * u, off = SUPPLY.gap * u;
+    const flat = [[], [], []]; // the dark edge, gold, red
+    const quad = (out, ax, ay, bx, by, r) => {
+      const len = Math.hypot(bx - ax, by - ay) || 1, nx = (-(by - ay) / len) * r, ny = ((bx - ax) / len) * r;
+      const [p, q, s, t] = [W(ax + nx, ay + ny, SUPPLY.lift), W(ax - nx, ay - ny, SUPPLY.lift), W(bx + nx, by + ny, SUPPLY.lift), W(bx - nx, by - ny, SUPPLY.lift)];
+      for (const v of [p, q, s, s, q, t]) out.push(v.x, v.y, v.z);
+    };
+    for (const l of sup.lines) {
+      let left = on, draw = true;
+      for (let i = 1; i < l.pts.length; i++) {
+        let [x, y] = l.pts[i - 1];
+        const [bx, by] = l.pts[i];
+        let len = Math.hypot(bx - x, by - y);
+        while (len > 1e-6) {
+          const d = Math.min(left, len), nx = x + ((bx - x) * d) / len, ny = y + ((by - y) * d) / len;
+          if (draw) {
+            quad(flat[0], x, y, nx, ny, SUPPLY.px * u);
+            quad(flat[l.cut ? 2 : 1], x, y, nx, ny, (SUPPLY.px * u) / 2);
+          }
+          x = nx; y = ny; len -= d; left -= d;
+          if (left <= 1e-6) { draw = !draw; left = draw ? on : off; }
+        }
+      }
+    }
+    flat.forEach((pos, i) => {
+      if (!pos.length) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      const mesh = new THREE.Mesh(g, supplyMats[i]);
+      mesh.renderOrder = i ? 1.2 : 1.1; // over the land, under the buildings
+      groups.supply.add(mesh);
+    });
+    redraw();
+  }
+
   // ---------- armies, convoys, battles ----------
   const pRoute = pool("route", () => {
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -807,6 +864,14 @@ function setup() {
   function marches(frac) {
     const me = state.playerForce;
     labelGen++;
+    const supply = UI.supplyLines(state);
+    drawSupply(supply);
+    for (const q of supply.stops) {
+      const sp = screenSprite(stopTex(), null, W(q.x, q.y, 1), 18, 18);
+      sp.userData.tip = `${q.name}: 보급선이 끊긴 곳`;
+      sp.renderOrder = 6; // over the arrows of the place picked
+      pickables.push(sp);
+    }
     for (const m of state.marches || []) {
       if (m.kind === "build") continue;
       if (me && !S.seenBy(state, m, me)) continue; // not yet heard of (js/war.js)
