@@ -224,6 +224,7 @@ body.panorama #map3d { cursor: default; }
 .bcard.live { border-left-color: #f0b35e; }
 .bcard .bh { display: flex; justify-content: space-between; gap: 6px; font-weight: 700; margin-bottom: 3px; font-family: var(--serif); }
 .bcard .bh button { padding: 0 6px; font-size: 11px; font-family: var(--sans); }
+.bcard .hint button { padding: 0 6px; font-size: 11px; }
 .bcard .bl { color: var(--muted); line-height: 1.45; }
 .bcard .bl div:last-child { color: var(--ink); }
 .bcard .bs { margin-top: 3px; font-weight: 700; }
@@ -268,7 +269,7 @@ body.panorama #map3d { cursor: default; }
 .prov { font-family: var(--serif); font-size: 46px; font-weight: 800; fill: var(--label); opacity: 0.13; text-anchor: middle; dominant-baseline: middle; pointer-events: none; letter-spacing: 6px; }
 #map.far .city text.troops { display: none; }
 /* 전도 감상: the whole painting, letterboxed, without roads or names */
-#map.panorama #roadLayer, #map.panorama text, #map.panorama .mroute, #map.panorama .ring { display: none; }
+#map.panorama #roadLayer, #map.panorama text, #map.panorama .mroute, #map.panorama .supply, #map.panorama .supply-stop, #map.panorama .ring { display: none; }
 #mapBase.panorama .sea { fill: #0d0c0b; }
 #map.panorama { cursor: default; }
 #map.panorama .march text { display: inline; }
@@ -289,6 +290,11 @@ body.panorama #panelInfo, body.panorama #miniNav, body.panorama #cityWin { displ
 .fort.mine text.name { fill: #7a1010; }
 .mroute { stroke: #2a2014; stroke-width: 2; stroke-dasharray: 2 5; opacity: 0.6; pointer-events: none; }
 .mroute.threat { stroke: #b31b1b; stroke-width: 3; opacity: 0.85; }
+/* The supply line of a siege, and the place that breaks it. */
+.supply { fill: none; stroke: #ffe08a; stroke-width: calc(2.4px * var(--k, 1)); stroke-dasharray: calc(7px * var(--k, 1)) calc(4px * var(--k, 1)); stroke-linejoin: round; pointer-events: none; filter: drop-shadow(0 0 calc(1px * var(--k, 1)) rgba(0, 0, 0, 0.8)); }
+.supply.cut { stroke: #e0281e; }
+.supply-stop circle { fill: #e0281e; stroke: #fff; stroke-width: 1.5; }
+.supply-stop path { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; }
 .march .tok { stroke: #15161f; stroke-width: 1.8; stroke-linejoin: miter; shape-rendering: crispEdges; }
 .march .lit { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.4; shape-rendering: crispEdges; }
 .march .shade { fill: rgba(0, 0, 0, 0.45); }

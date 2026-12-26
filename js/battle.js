@@ -230,7 +230,12 @@
     const need = S.fieldFood(A.troops, 1, A.path ? S.pathRough(state, A.path) : 1) * A.haul * (1 - S.AID.ox * S.aidOf(A.unit).ox);
     // Fed from the supply base: the last own city on the road (js/war.js).
     const home = S.place(state, A.base || A.origin);
-    if (A.supply.line && home && home.owner === A.force) {
+    // The road of held places (js/sites.js): a place of the foe on it breaks the link.
+    const brk = S.supplyBreak ? S.supplyBreak(state, A.path, A.force) : null;
+    if (brk && !A.supply.broken) say(b, `${S.placeName(state, brk)}이(가) 적의 손에 있어 ${S.forceName(state, A.force)}의 보급선이 끊겼습니다.`);
+    else if (!brk && A.supply.broken) say(b, `${S.forceName(state, A.force)}의 보급선이 다시 이어졌습니다.`);
+    A.supply.broken = !!brk;
+    if (A.supply.line && !brk && home && home.owner === A.force) {
       const want = Math.min(Math.max(0, A.troops / 10 - A.rations), need * 2, home.food);
       home.food -= Math.ceil(want);
       A.rations += want;
@@ -245,7 +250,10 @@
       if (!b.hungry) say(b, `포위군의 군량이 떨어졌습니다.`);
       b.hungry = true;
       A.morale -= 8;
-    } else b.hungry = false;
+    } else {
+      b.hungry = false;
+      if (brk) A.morale -= S.SUPPLY.broken;
+    }
   }
 
   // ---------- siege ----------

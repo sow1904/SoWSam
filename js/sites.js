@@ -6,7 +6,7 @@
 // a foreign country (the country of a city, js/gridgame.js); it then carries
 // that army's flag. A march through its own (or an ally's) country takes
 // such flags down, and so does a change of hands of the country's city.
-// For now a flag only shows who last held the road there.
+// The holder of a flag takes the 거점's yield (S.SITE_YIELD).
 //
 // Camps (진, 야전 주둔군): a temporary stronghold on a 거점, the only place
 // one can be pitched. A convoy (수송) to an empty 거점 pitches one there; an
@@ -151,6 +151,107 @@
   };
   // What the harvest keeps after pressure (1 with none).
   S.pressureMul = (state, c) => 1 - S.PRESSURE.harvest * ((state.pressure && state.pressure[c.id]) || 0);
+
+  // ---------- supply link (보급선) ----------
+  // A besieging army is fed from its base, the last own place on its road
+  // (S.marchBase: a city taken, a stronghold or a camp of its own counts).
+  // Between the base and the target the road must hold no place of the foe:
+  // not an enemy city, stronghold or camp, and no 거점 under an enemy flag
+  // or in an enemy country that has not our flag on it. While it does, the
+  // link is broken: the depot is not refilled and morale ebbs a day
+  // (S.SUPPLY.broken), once the depot is empty the hunger takes over
+  // (js/battle.js feedBesiegers). Mend it by taking the place, or by
+  // marching the road again to raise a flag or a camp.
+  // why: the user's design (2026-12-09): the supply line is the road of
+  // held places, not a die.
+  S.SUPPLY = { broken: 1 }; // morale a day while the link is broken and the depot still holds
+  // Does the place on the road stop fid's supply?
+  const foeHolds = function (state, id, fid) {
+    const p = S.place(state, id);
+    if (!p) return false;
+    if (!S.isSite(id) || state.forts[id]) return hostile(state, fid, p.owner);
+    const flag = (state.siteFlags || {})[id];
+    if (flag === fid) return false;
+    if (flag && hostile(state, fid, flag)) return true;
+    const home = state.cities[S.countryOf(id)];
+    return !!home && hostile(state, fid, home.owner);
+  };
+  S.supplyBreak = function (state, path, fid) {
+    if (!gridOn() || !path || path.length < 3) return null;
+    const from = path.indexOf(S.marchBase(state, path, fid));
+    for (let i = Math.max(0, from) + 1; i < path.length - 1; i++) if (foeHolds(state, path[i], fid)) return path[i];
+    return null;
+  };
+  // How a siege army's supply stands, for the page to show (it changes nothing):
+  // {state, path, base, stops} or null. path: its road from the base to the
+  // target; stops: the foe's places on it that break the link, nearest the base first.
+  //   "lost" the base has fallen, "blocked" a foe's place lies on the road,
+  //   "raided" raiders cut the line (mended in time), "ok" fed.
+  S.supplyView = function (state, b) {
+    const A = b.att;
+    if (b.kind !== "siege" || !A.supply || !A.path || A.path.length < 2) return null;
+    const base = S.marchBase(state, A.path, A.force);
+    const home = S.place(state, A.base || A.origin);
+    const path = A.path.slice(Math.max(0, A.path.indexOf(base)));
+    const stops = S.supplyBreak(state, A.path, A.force) ? path.slice(1, -1).filter((id) => foeHolds(state, id, A.force)) : [];
+    const how = !home || home.owner !== A.force ? "lost" : stops.length ? "blocked" : !A.supply.line ? "raided" : "ok";
+    return { state: how, path, base, stops };
+  };
+
+  // ---------- yield (산물) ----------
+  // A 거점 gives its holder a little each month, by what the place was known
+  // for: horses of the steppe seats, iron of the old smelting towns, timber
+  // of the mountain commanderies, gold of the far south; a few plain seats
+  // give gold from trade. Waypoints and battlefields (가정, 장판, 서향 ...)
+  // give nothing. The holder is the owner of the country's city, unless a
+  // hostile flag (or camp) stands there: then the flag's force holds it.
+  // A foreign holder is paid at its nearest own city within S.SITE_YIELD.reach
+  // days by road; the owner of the country gets nothing while it is held.
+  // why: the user's design (2026-12-08): a held 거점 is a bonus resource
+  // (the bonus of 보급·진 is for later).
+  S.SITE_YIELD = {
+    amount: { wood: 100, iron: 80, horse: 40, gold: 30 }, // a month; a city makes about 400 / 320 / 90 / 100
+    reach: 20,
+    kinds: {
+      horse: ["sinheung", "seopyeong", "seogun", "sanggok", "eoyang", "ubukpyeong", "changryeo", "anjeong", "bukji", "naman", "gwangwi", "dapjung"],
+      iron: ["mudo", "joguk", "jungsan", "nangya", "seongyang", "donggwan", "nakan", "anpyeong"],
+      wood: ["gisan", "eumpyeong", "gangyu", "geonwi", "paseo", "jaedong", "bureung", "sangyong", "seoseong", "namhyang", "sindo", "payang", "yeoreung", "gichun"],
+      gold: ["juje", "hanga", "happo", "gujin", "ulrim", "yangguk", "jinguk", "noguk", "dongpyeong", "imseong", "jebuk", "jeeum", "cheongha", "gangyang"],
+    },
+  };
+  const YIELD_OF = {};
+  for (const [k, ids] of Object.entries(S.SITE_YIELD.kinds)) for (const id of ids) YIELD_OF[id] = k;
+  // What a 거점 yields: "wood" | "iron" | "horse" | "gold" | null.
+  S.siteYieldKind = (id) => YIELD_OF[id] || null;
+  S.siteYieldText = (id) => { const k = YIELD_OF[id]; return k ? `${k === "gold" ? "금" : S.RESOURCES[k]} 월 ${S.SITE_YIELD.amount[k]}` : ""; };
+  // The force that holds a 거점 now (null: no one, the country is empty).
+  S.siteHolder = function (state, id) {
+    const home = state.cities[S.countryOf(id)];
+    if (!home || !home.owner) return null;
+    const flag = (state.siteFlags || {})[id];
+    return flag && hostile(state, flag, home.owner) ? flag : home.owner;
+  };
+  S.runSiteYield = function (state) {
+    if (!gridOn()) return;
+    const Y = S.SITE_YIELD;
+    for (const id of Object.keys(YIELD_OF)) {
+      const fid = S.siteHolder(state, id);
+      if (!fid || !state.forces[fid] || !state.forces[fid].alive) continue;
+      const home = state.cities[S.countryOf(id)];
+      let to = home.owner === fid ? home : null;
+      if (!to) {
+        let best = Infinity;
+        for (const c of S.citiesOf(state, fid)) {
+          const r = S.route(state, id, c.id, "cargo");
+          if (r && r.days <= Y.reach && r.days < best) { best = r.days; to = c; }
+        }
+      }
+      if (!to) continue;
+      const k = YIELD_OF[id];
+      if (k === "gold") to.gold += Y.amount.gold;
+      else if (to.res) to.res[k] = Math.min(S.resCap(to, k), to.res[k] + Y.amount[k]);
+    }
+  };
 
   // ---------- camps ----------
   S.campsOf = (state, fid) => Object.values(state.forts || {}).filter((f) => f.kind === "camp" && f.owner === fid);

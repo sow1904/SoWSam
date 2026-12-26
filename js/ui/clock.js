@@ -288,7 +288,15 @@
   }
   function supplyText(b) {
     const one = (side) => (!side.supply ? "" : side.supply.burnt ? "군량고 불탐" : !side.supply.line ? "보급로 끊김" : "보급 정상");
-    if (b.kind === "siege") return `포위군 ${one(b.att)} · 군량 ${fmt(Math.round(b.att.rations))}`;
+    if (b.kind === "siege") {
+      const v = S.supplyView(state, b);
+      const parts = b.att.supply && b.att.supply.burnt ? ["군량고 불탐"] : [];
+      if (v && v.state === "lost") parts.push(`<b class="bad">본거지를 잃어 보급 끊김</b>`);
+      else if (v && v.state === "blocked") parts.push(`<b class="bad">보급선 끊김</b> <button data-action="select" data-city="${v.stops[0]}" title="이곳이 적의 손에 있어 군량이 지나지 못합니다. 누르면 이곳을 봅니다.">${S.placeName(state, v.stops[0])}</button>${v.stops.length > 1 ? ` 외 ${v.stops.length - 1}곳` : ""}`);
+      else if (v && v.state === "raided") parts.push(`<b class="bad">습격으로 보급로 끊김</b>`);
+      else if (!parts.length) parts.push("보급 정상");
+      return `포위군 ${parts.join(" · ")} · 군량 ${fmt(Math.round(b.att.rations))}`;
+    }
     return `진군 측 ${one(b.att)} · 요격 측 ${one(b.def)}`;
   }
   function bar(label, troops, troops0, morale, color) {
