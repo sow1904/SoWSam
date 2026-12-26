@@ -317,6 +317,18 @@
       (own && c.unrest ? `<p class="bad">호족들이 둔전에 반발해 들고일어났습니다. 둔전이 멈추고 매달 치안이 떨어집니다. <button data-action="unrest">처리</button></p>` : "") +
       (UI.woeLine ? UI.woeLine(c) : "");
   }
+  // The sieges whose supply this place breaks (js/sites.js S.supplyView).
+  function supplyNote(id) {
+    const cut = (state.battles || []).map((b) => ({ b, v: S.supplyView(state, b) })).filter((x) => x.v && x.v.state === "blocked" && x.v.stops.includes(id));
+    if (!cut.length) return "";
+    const site = S.isSite(id) && !S.isFort(state, id);
+    return `<p>${cut.map(({ b, v }) => {
+      const more = v.stops.length - 1;
+      return `${S.josa(S.placeName(state, b.place), "을", "를")} 에워싼 ${S.forceName(state, b.att.force)}의 <b class="bad">보급선이 이곳에서 끊겼습니다.</b>` +
+        (b.att.force !== state.playerForce ? "" : (site ? " 군대가 이곳을 지나가 깃발을 세우거나 진을 치면" : " 이곳을 차지하면") +
+          (more ? ` 이곳은 풀리지만, 길 위에 막힌 곳이 ${more}곳 더 있습니다.` : " 다시 이어집니다."));
+    }).join("<br>")}</p>`;
+  }
   // A 거점 of the terrain grid: a point on the roads that yields a little to its holder.
   function siteSummary(n) {
     const G = S.MAP.grid, home = S.countryOf(n.id);
@@ -410,13 +422,13 @@
       return;
     }
     if (S.isSite && S.isSite(UI.selected) && !S.isFort(state, UI.selected)) {
-      UI.setHTML(info, siteSummary(S.siteNode(UI.selected)));
+      UI.setHTML(info, siteSummary(S.siteNode(UI.selected)) + supplyNote(UI.selected));
       win.classList.add("hidden");
       return;
     }
     const fort = S.isFort(state, UI.selected);
     const p = S.place(state, UI.selected);
-    UI.setHTML(info, fort ? fortSummary(p) : citySummary(p));
+    UI.setHTML(info, (fort ? fortSummary(p) : citySummary(p)) + supplyNote(p.id));
     const tabs = fort && !p.built ? [] : fort ? fortTabs(p) : cityTabs(p);
     const open = UI.winOpen && tabs.length > 0;
     win.classList.toggle("hidden", !open);

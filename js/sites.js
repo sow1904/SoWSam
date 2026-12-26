@@ -165,21 +165,37 @@
   // why: the user's design (2026-12-09): the supply line is the road of
   // held places, not a die.
   S.SUPPLY = { broken: 1 }; // morale a day while the link is broken and the depot still holds
+  // Does the place on the road stop fid's supply?
+  const foeHolds = function (state, id, fid) {
+    const p = S.place(state, id);
+    if (!p) return false;
+    if (!S.isSite(id) || state.forts[id]) return hostile(state, fid, p.owner);
+    const flag = (state.siteFlags || {})[id];
+    if (flag === fid) return false;
+    if (flag && hostile(state, fid, flag)) return true;
+    const home = state.cities[S.countryOf(id)];
+    return !!home && hostile(state, fid, home.owner);
+  };
   S.supplyBreak = function (state, path, fid) {
     if (!gridOn() || !path || path.length < 3) return null;
     const from = path.indexOf(S.marchBase(state, path, fid));
-    for (let i = Math.max(0, from) + 1; i < path.length - 1; i++) {
-      const id = path[i], p = S.place(state, id);
-      if (!p) continue;
-      if (S.isSite(id) && !state.forts[id]) {
-        const flag = (state.siteFlags || {})[id];
-        if (flag === fid) continue;
-        if (flag && hostile(state, fid, flag)) return id;
-        const home = state.cities[S.countryOf(id)];
-        if (home && hostile(state, fid, home.owner)) return id;
-      } else if (hostile(state, fid, p.owner)) return id;
-    }
+    for (let i = Math.max(0, from) + 1; i < path.length - 1; i++) if (foeHolds(state, path[i], fid)) return path[i];
     return null;
+  };
+  // How a siege army's supply stands, for the page to show (it changes nothing):
+  // {state, path, base, stops} or null. path: its road from the base to the
+  // target; stops: the foe's places on it that break the link, nearest the base first.
+  //   "lost" the base has fallen, "blocked" a foe's place lies on the road,
+  //   "raided" raiders cut the line (mended in time), "ok" fed.
+  S.supplyView = function (state, b) {
+    const A = b.att;
+    if (b.kind !== "siege" || !A.supply || !A.path || A.path.length < 2) return null;
+    const base = S.marchBase(state, A.path, A.force);
+    const home = S.place(state, A.base || A.origin);
+    const path = A.path.slice(Math.max(0, A.path.indexOf(base)));
+    const stops = S.supplyBreak(state, A.path, A.force) ? path.slice(1, -1).filter((id) => foeHolds(state, id, A.force)) : [];
+    const how = !home || home.owner !== A.force ? "lost" : stops.length ? "blocked" : !A.supply.line ? "raided" : "ok";
+    return { state: how, path, base, stops };
   };
 
   // ---------- yield (산물) ----------

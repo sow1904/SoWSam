@@ -646,6 +646,34 @@
     return `${where} 앞 야전`;
   };
 
+  // The supply lines (보급선) of the sieges the player's force fights, along
+  // the roads from the base to the besieged place: [{pts: [[x, y]...], cut}],
+  // the part beyond the break (or all of a line raiders cut) with cut true,
+  // and the places that break them: [{x, y, name}].
+  UI.supplyLines = function (s) {
+    const me = s.playerForce, lines = [], stops = [];
+    for (const b of s.battles || []) {
+      if (!me || (b.att.force !== me && b.def.force !== me)) continue;
+      const v = S.supplyView(s, b);
+      if (!v) continue;
+      const at = v.state === "ok" ? v.path.length - 1 : v.state === "blocked" ? v.path.indexOf(v.stops[0]) : 0;
+      const part = (from, to, cut) => {
+        const pts = [];
+        for (let i = from + 1; i <= to; i++) pts.push(...S.roadLine(s, v.path[i - 1], v.path[i]).slice(pts.length ? 1 : 0));
+        if (pts.length > 1) lines.push({ pts, cut });
+      };
+      part(0, at, false);
+      part(at, v.path.length - 1, true);
+      if (v.state === "blocked") {
+        for (const id of v.stops) {
+          const p = S.place(s, id);
+          if (!stops.some((x) => x.id === id)) stops.push({ id, x: p.x, y: p.y, name: p.name });
+        }
+      }
+    }
+    return { lines, stops };
+  };
+
   // Armies, convoys and travelling officers on the roads. Our own marches and
   // enemy armies heading for our cities show their route ahead.
   const TOKEN = {
@@ -660,6 +688,9 @@
     const me = state.playerForce;
     const at = (n) => Math.round(n * 10) / 10;
     let svg = "";
+    const supply = UI.supplyLines(state);
+    for (const l of supply.lines) svg += `<path class="supply${l.cut ? " cut" : ""}" d="M${l.pts.map((p) => p.join(" ")).join("L")}"/>`;
+    for (const p of supply.stops) svg += `<g class="supply-stop" transform="translate(${p.x} ${p.y}) scale(${UI.iconK})"><title>${p.name}: 보급선이 끊긴 곳</title><circle r="8"/><path d="M-3.5 -3.5l7 7M3.5 -3.5l-7 7"/></g>`;
     for (const m of state.marches || []) {
       if (m.kind === "build") continue;
       if (me && !S.seenBy(state, m, me)) continue; // not yet heard of (js/war.js)
