@@ -18,6 +18,8 @@
 //     those who spoke for it gain merit and fame; when it is beaten they lose
 //     them, those who spoke against are proved right, and one of them may
 //     slander the man who led the call (js/strife.js).
+//   파벌 원한: factions that took opposite sides hold it against each other,
+//     which is what court strife grows from (js/strife.js councilGrudge).
 // why: the user's design: decisions come out of the council, and the
 // council's results become the causes of strife, slander and purges.
 (function (S) {
@@ -188,6 +190,7 @@
     const rec = { id: state.councilSeq, kind: q.kind, foe: q.foe || null, target: q.target || null, at: now(state), stamp: [state.year, state.month],
       support: d.support, pro: d.pro.slice(0, K.leaders).map((c) => c.o.id), con: d.con.slice(0, K.leaders).map((c) => c.o.id),
       adopted, by: by || null, lead: null, result: null };
+    if (S.councilGrudge) S.councilGrudge(state, fid, rec, d);
     f.councils = f.councils || [];
     f.councils.unshift(rec);
     // The minor matters (relief, seats, the emperor's asks) have a short
@@ -197,6 +200,18 @@
     f.councils = f.councils.filter((r) => (minor(r) ? ++small <= K.keepMinor : ++major <= K.keep));
     return rec;
   }
+  // What a council was about, in a few words; r: its record.
+  S.councilTopic = function (state, r) {
+    const place = () => (r.target && S.place(state, r.target) ? S.place(state, r.target).name : "?");
+    const foe = state.forces[r.foe] ? S.forceName(state, r.foe) : "?";
+    if (r.kind === "war") return `${place()} 출정`;
+    if (r.kind === "answer") return `${place()} 구원`;
+    if (r.kind === "surrender") return `${foe}에 항복`;
+    if (r.kind === "accept") return `${foe}의 귀순 받기`;
+    if (r.kind === "appoint") return `${state.officers[r.target] ? state.officers[r.target].name : "?"} 임명`;
+    if (r.kind === "han") return r.abdicate ? "헌제의 선양" : "헌제의 청";
+    return `${S.josa(foe, "과", "와")} 강화`;
+  };
   S.councilsOf = (state, fid) => (state.forces[fid] && state.forces[fid].councils) || [];
   S.councilRecord = record;
   S.councilLine = lineOf;
@@ -274,6 +289,7 @@
     if (pro[0] && rec.by === "ai") S.opAdd(r, pro[0], K.lost.op);
     for (const o of con) { S.addMerit(o, K.right.merit); fame(o, K.right.fame); }
     if (pro.length && con.length) {
+      if (S.councilBlame) S.councilBlame(state, fid, rec, pro[0], con[0]);
       S.addLog(state, `${S.forceName(state, fid)}: 출정을 막으려던 ${S.josa(names(state, rec.con), "이", "가")} 옳았습니다. 출정을 밀었던 ${S.josa(names(state, rec.pro), "이", "가")} 체면을 잃었습니다.`,
         playerRuns(state, fid) ? "warn" : "strife");
       if (S.raiseSlander && S.chance(state, K.slander)) S.raiseSlander(state, fid, con[0], pro[0]);
@@ -317,6 +333,15 @@
       return false;
     }
     return true;
+  };
+  // The player's lord makes peace: the court has its say here too.
+  const makePeace = S.makePeace;
+  S.makePeace = function (state, winner, loser) {
+    const fid = [winner, loser].find((x) => playerRuns(state, x));
+    const foe = fid === winner ? loser : winner;
+    const d = fid && S.debate(state, fid, { kind: "peace", foe, losing: fid === loser });
+    if (d && d.seats.length) record(state, fid, { kind: "peace", foe }, d, true, "player").result = "made";
+    return makePeace.apply(this, arguments);
   };
   // The court's leaning on peace with foe, for the player's eyes.
   S.peaceLeaning = function (state, fid, foe, losing) {
@@ -410,6 +435,10 @@
     if (!yes) {
       state.proposals = list.filter((x) => x !== a);
       if (o) S.opAdd(o, r, P.refuse.op);
+      const q = { kind: a.kind, foe: a.foe, target: a.target };
+      const losing = a.kind === "peace" && (S.peaceTerms(state, a.fid, a.foe) || {}).loser === a.fid;
+      const d = S.debate(state, a.fid, Object.assign({ ratio: a.ratio || 1, losing }, q));
+      if (d.seats.length) record(state, a.fid, q, d, false, "player");
       return { ok: true, msg: `${o ? o.name : "그"}의 진언을 물리쳤습니다.` + (o ? ` ${S.josa(o.name, "은", "는")} 서운해합니다.` : "") };
     }
     let res;

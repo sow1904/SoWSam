@@ -378,12 +378,8 @@
     const props = mine ? (state.proposals || []).filter((a) => a.fid === me) : [];
     const RES = { won: '<span class="good">성공</span>', lost: '<span class="bad">실패</span>', made: "성사", none: "흐지부지" };
     const recs = S.councilsOf(state, me).map((r) => {
-      const foe = state.forces[r.foe] ? S.forceName(state, r.foe) : "?";
-      const what = r.kind === "war" ? `${r.target ? S.place(state, r.target).name : "?"} 출정` : r.kind === "surrender" ? `${foe}에 항복`
-        : r.kind === "accept" ? `${foe}의 귀순 받기` : r.kind === "answer" ? `${r.target ? S.place(state, r.target).name : "?"} 구원`
-        : r.kind === "appoint" ? `${state.officers[r.target] ? state.officers[r.target].name : "?"} 임명` : r.kind === "han" ? (r.abdicate ? "헌제의 선양" : "헌제의 청") : `${foe}과 강화`;
       const nm = (ids) => ids.map((id) => state.officers[id] && state.officers[id].name).filter(Boolean).join("·") || "-";
-      return `<tr><td>${r.stamp[0]}.${r.stamp[1]}</td><td>${what}</td><td>${S.supportLabel(r.support)}</td><td>${nm(r.pro)}</td><td>${nm(r.con)}</td>` +
+      return `<tr><td>${r.stamp[0]}.${r.stamp[1]}</td><td>${S.councilTopic(state, r)}</td><td>${S.supportLabel(r.support)}</td><td>${nm(r.pro)}</td><td>${nm(r.con)}</td><td>${r.rift ? r.rift.join(" ↔ ") : "-"}</td>` +
         `<td>${r.adopted ? (r.by === "player" ? "군주 결정" : "채택") : '<span class="hint">부결</span>'}</td><td>${RES[r.result] || (r.adopted && r.kind === "war" ? "진행 중" : "-")}</td></tr>`;
     }).join("");
     UI.openModal(title(`조정 회의 — ${S.forceName(state, me)}`) +
@@ -392,7 +388,7 @@
       (out ? `<p class="hint">지금 가장 승산이 큰 출정: ${S.forceName(state, out.t.owner)}의 ${out.t.name} (승산 ${out.ratio}) — 조정 여론 <b>${S.supportLabel(out.d.support)}</b></p>` : `<p class="hint">지금은 수도에서 주력군을 낼 만한 곳이 없습니다.</p>`) +
       `<div class="otable"><table><tr><th>이름</th><th>자리</th><th>목소리</th><th>야망</th><th>출정 성향</th></tr>${rows || '<tr><td colspan="5" class="hint">조정에 아무도 없습니다.</td></tr>'}</table></div>` +
       `<h3>지난 회의</h3>` +
-      (recs ? `<div class="otable"><table><tr><th>때</th><th>의제</th><th>여론</th><th>찬성</th><th>반대</th><th>결정</th><th>결과</th></tr>${recs}</table></div>` : `<p class="hint">아직 회의 기록이 없습니다.</p>`) +
+      (recs ? `<div class="otable"><table><tr><th>때</th><th>의제</th><th>여론</th><th>찬성</th><th>반대</th><th title="서로 반대편에 서서 원한이 쌓인 파벌">맞선 파벌</th><th>결정</th><th>결과</th></tr>${recs}</table></div>` : `<p class="hint">아직 회의 기록이 없습니다.</p>`) +
       `<p class="hint">관직을 가진 사람과 수도에 있는 무장이 조정에 앉고, 태수는 진언서로 절반만큼 말합니다. 목소리는 관직, 명성, 언변, 파벌이 정합니다. ` +
       `출정이 성공하면 찬성한 사람이, 실패하면 반대한 사람이 공적과 명성을 얻고, 진 쪽은 체면을 잃습니다. 자세한 것은 도움말 「조정 회의」를 보세요.</p>` +
       `<div class="footer"><button data-action="offices">관직</button> <button data-action="officers">무장 일람</button> <button class="primary" data-action="close">닫기</button></div>`, true);
@@ -463,7 +459,8 @@
     const f = state.forces[fid];
     const sl = fid === state.playerForce && rules() && f.slander;
     return `<h3>알력다툼과 참소</h3>` +
-      (out ? `<p>${S.josa(out.a.name, "과", "와")} ${out.b.name} 사이 긴장 ${out.tension}, 알력다툼 위험 석 달에 ${out.p}%.</p>` : `<p>맞설 만큼 큰 파벌이 둘이 되지 않아 알력다툼은 없습니다.</p>`) +
+      (out ? `<p>${S.josa(out.a.name, "과", "와")} ${out.b.name} 사이 긴장 ${out.tension}, 알력다툼 위험 석 달에 ${out.p}%.` +
+        (out.grudge ? ` 회의에서 쌓인 원한 ${out.grudge}${out.cause ? ` (가장 크게 맞선 일: ${out.cause})` : ""}.` : " 회의에서 쌓인 원한은 없습니다.") + `</p>` : `<p>맞설 만큼 큰 파벌이 둘이 되지 않아 알력다툼은 없습니다.</p>`) +
       (fav ? `<p>${S.josa(fav.name, "이", "가")} 군주의 총애를 받고 있습니다 (${fav.until - S.monthsElapsed(state)}달 남음).</p>` : "") +
       (sl ? `<p class="bad">${S.josa(state.officers[sl.by].name, "이", "가")} ${S.josa(state.officers[sl.target].name, "을", "를")} 참소했습니다. <button data-action="slander">처리</button></p>` : "") +
       `<p class="hint">${UI.HELP.strife}</p>` + hanBlock(fid);
