@@ -127,7 +127,8 @@
     f.fear[foe] = Math.max(f.fear[foe] || 0, S.monthsElapsed(state) + months);
     setWill(state, fid, foe, kind === "broken" ? 0 : S.willOf(state, fid, foe) / 2);
   };
-  S.willWin = (state, fid, foe) => setWill(state, fid, foe, S.willOf(state, fid, foe) + V.win);
+  S.willRise = (state, fid, foe, d) => setWill(state, fid, foe, S.willOf(state, fid, foe) + d);
+  S.willWin = (state, fid, foe) => S.willRise(state, fid, foe, V.win);
   // A scenario's will: [[force, foe, will], ...].
   S.initWill = function (state, scenario) {
     for (const [fid, foe, n] of scenario.will || []) if (state.forces[fid]) setWill(state, fid, foe, n);

@@ -399,6 +399,7 @@
     for (const c of S.citiesOf(state, fid)) if (c.id !== mine) domestic(state, c, fid);
     if (away) return;
     S.diploAI(state, fid);
+    S.manifestoAI(state, fid); // 격문 and 선동 before a war (js/manifesto.js)
     S.courtAI(state, fid);
     S.capitalAI(state, fid);
   };

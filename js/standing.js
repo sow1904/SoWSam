@@ -63,7 +63,7 @@
     remonstrate: { by: "지략", name: "간언", cap: 0.5, stat: (o) => o.wit, help: (v) => `조정 회의에서 맡은 사람의 목소리 +${pct(v)}, 승산을 그만큼 더 무겁게 따짐` },
     diplomacy: { by: "언변", name: "외교", cap: 10, stat: (o) => o.speech, help: (v) => `동맹·포로 교환 사자 성공률 +${num(v)}%p` },
     intel: { by: "언변·지략", name: "첩보", cap: 6, stat: (o) => Math.round((o.speech + o.wit) / 2), help: (v) => `적군이 다가온다는 소식이 ${num(v)}일 빨리` },
-    secret: { by: "지략·모략", name: "기밀", cap: 10, stat: (o) => Math.round((o.wit + o.plot) / 2), help: (v) => `유언·이간 성공률 +${num(v)}%p, 적의 유언·이간 −${num(v)}%p` },
+    secret: { by: "지략·모략", name: "기밀", cap: 10, stat: (o) => Math.round((o.wit + o.plot) / 2), help: (v) => `유언·이간·선동 성공률 +${num(v)}%p, 적의 유언·이간·선동 −${num(v)}%p` },
     study: { by: "지략", name: "학문", cap: 0.15, stat: (o) => o.wit, help: (v) => `연구 진척 +${pct(v)}` },
     command: { by: "용병·무력·군략", name: "군권", cap: 0, stat: (o) => Math.round(o.cmd * 0.6 + o.war * 0.2 + o.strat * 0.2), help: () => "수도에 있으면 원정과 맞대응 주력군을 앞장서 이끕니다(높은 자리가 먼저)" },
     strategy: { by: "군략", name: "작전", cap: 0.1, stat: (o) => o.strat, help: (v) => `원정을 정할 때 승산 기준 −${num(v, 2)}` },

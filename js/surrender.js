@@ -90,6 +90,7 @@
     if (f.since != null && S.monthsElapsed(state) - f.since < SU.young) will -= 0.5;
     if (d.seats.length >= 2 && !d.pro.length) will -= 0.2; // no one at court speaks for it
     if (speech != null) will += (speech - 50) / SU.speech;
+    will += S.aweOf(state, fid, to); // a 격문 from a far stronger lord (js/manifesto.js)
     will = Math.round(will * 100) / 100;
     const P = SU.pct;
     const pct = will < SU.bar - P.mid / P.per || (d.seats.length && d.support < SU.floor) ? 0 : clamp(Math.round(P.mid + (will - SU.bar) * P.per), 0, P.max);
