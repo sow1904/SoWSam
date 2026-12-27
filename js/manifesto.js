@@ -31,9 +31,9 @@
     months: 12, // how long the cause lasts
     stance: 0.12, // the court's leaning to that war while it does
     will: 10,
-    awe: { might: 2, yield: 0.1 }, // from a lord this many times as strong: the foe's will to yield
-    wait: { won: 24, lost: 8 }, // months before another against the same foe
-    ai: { gold: 1000, chance: 45, cities: 3 }, // a computer lord writes only against a foe of this many cities
+    awe: { might: 2, yield: 0.15 }, // from a lord this many times as strong: the foe's will to yield
+    wait: { won: 36, lost: 12 }, // months before another against the same foe
+    ai: { gold: 1000, chance: 45, cities: 3, might: 0.7 }, // a computer lord writes only against a foe of this many cities, and not one he could not fight
   };
   const I = S.INCITE = {
     gold: 400,
@@ -208,6 +208,9 @@
     if (!foes.length) return;
     const men = S.manifestoMen(state, fid);
     if (!men.length) return;
+    // One great quarrel at a time: no new 격문 while a cause still lasts.
+    // why: with one against every neighbour (some four a year in 191) it was no event, and wore every realm down.
+    const free = !foes.some((x) => S.causeLeft(state, fid, x));
     const best = (key) => men.reduce((a, b) => (key(b) > key(a) ? b : a));
     for (const foe of foes.sort((a, b) => S.willOf(state, fid, b) - S.willOf(state, fid, a))) {
       if (!S.inciteBar(state, fid, foe)) {
@@ -220,7 +223,7 @@
           if (p >= I.ai.chance && (!t || v > t.v)) t = { c, v };
         }
         if (t) { S.incite(state, fid, o.id, t.c.id); return; }
-      } else if (cap.gold >= M.ai.gold && !S.causeLeft(state, fid, foe) && !S.manifestoBar(state, fid, foe)) {
+      } else if (free && cap.gold >= M.ai.gold && !S.manifestoBar(state, fid, foe) && S.might(state, fid) >= S.might(state, foe) * M.ai.might) {
         const o = best(S.penOf);
         if (S.manifestoChance(state, fid, foe, o) >= M.ai.chance) { S.sendManifesto(state, fid, foe, o.id); return; }
       }
