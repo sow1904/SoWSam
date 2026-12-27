@@ -89,6 +89,7 @@
     if (q.foe) {
       s += clamp(-S.opinion(state, o, rulerOf(state, q.foe)) / 100, -0.3, 0.3);
       if (state.han && !state.han.ended && state.han.holder === q.foe) s -= 0.3 * a.han; // not against the emperor's court
+      s += S.causeStance(state, o.force, q.foe); // a 격문 that found an ear (js/manifesto.js)
     }
     return clamp(s - 0.6, -1, 1);
   }

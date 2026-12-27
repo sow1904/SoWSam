@@ -102,6 +102,7 @@
     const where = e.phase === "out" ? `가는 중 (${Math.max(0, e.arrive - now)}일 뒤 도착)` : e.phase === "wait" ? "답을 기다리는 중" : `돌아오는 중 (${Math.max(0, e.back - now)}일 뒤)`;
     return `<tr><td>${o.name}</td><td>${S.forceName(state, e.to)}</td><td>${S.envoyKind[e.kind]}${e.kind === "tribute" ? ` 금 ${e.gold}` : ""}</td><td>${where}</td></tr>`;
   }
+  const CAUSE_TIP = "격문이 통해 얻은 명분입니다. 이어지는 동안 조정이 출정에 더 찬성하고, 상대 땅에 선동을 걸 수 있습니다.";
   UI.showDiplomacy = function () {
     const me = UI.viewForce();
     const play = !!state.playerForce && !state.over && S.playerRules(state); // only the ruler sends envoys
@@ -111,7 +112,8 @@
       const busy = out.some((e) => e.to === fid);
       return (busy ? `<span class="hint">사자 파견 중</span>` : `<button data-action="envoy" data-force="${fid}">사자 보내기</button>`) +
         (S.allied(state, me, fid) ? ` <button data-action="breakPact" data-force="${fid}">동맹 파기</button>` : "") +
-        (S.warRecordOf(state, me, fid) && !S.truceLeft(state, me, fid) ? ` <button data-action="askPeace" data-force="${fid}">강화 요청</button>` : "");
+        (S.warRecordOf(state, me, fid) && !S.truceLeft(state, me, fid) ? ` <button data-action="askPeace" data-force="${fid}">강화 요청</button>` : "") +
+        (S.allied(state, me, fid) || S.truceLeft(state, me, fid) ? "" : ` <button data-action="manifesto" data-force="${fid}">격문·선동</button>`);
     };
     const rows = aliveForces().filter((r) => r.f.id !== me).sort((a, b) => b.t.cities - a.t.cities || b.t.troops - a.t.troops)
       .map(({ f, t }) => {
@@ -120,12 +122,13 @@
         const way = S.rulerWay ? S.rulerWay(state, f.id) : null;
         // What is heard of their will against us (js/will.js): only the rumour of a campaign being prepared.
         const prep = S.willOf && f.will && f.will[me] != null && f.will[me] >= S.WILL.prep;
+        const cause = S.causeLeft(state, me, f.id), theirs = S.causeLeft(state, f.id, me); // a 격문 that found an ear (js/manifesto.js)
         return `<tr><td>${swatch(f)}${f.name}군${f.emperor ? " (황제)" : ""}</td><td>${state.officers[f.ruler].name}${way ? ` <span class="hint" title="${S.RULER_WAY_HELP[way]}">${way}</span>` : ""}</td>` +
           `<td>${t.cities}</td><td>${UI.forceTroops(f.id, t.troops).text}</td><td>${relCell(S.rel(state, me, f.id))}</td>` +
           `<td>${S.allied(state, me, f.id) ? `<span class="good">동맹</span> <span class="hint">${S.pactLeft(state, me, f.id)}개월 남음</span>`
             : S.truceLeft(state, me, f.id) ? `휴전 <span class="hint">${S.truceLeft(state, me, f.id)}개월 남음</span>`
-            : S.warRecordOf(state, me, f.id) ? `<span class="bad">교전 중</span>` : cd ? `<span class="hint">파기 후 ${cd}개월</span>` : "-"}</td>` +
-          `<td>${prep ? `<span class="bad">원정 준비 소문</span>` : "-"}</td>` +
+            : S.warRecordOf(state, me, f.id) ? `<span class="bad">교전 중</span>` : cd ? `<span class="hint">파기 후 ${cd}개월</span>` : cause ? "" : "-"}${cause ? ` <span class="good" title="${CAUSE_TIP}">명분 ${cause}개월</span>` : ""}</td>` +
+          `<td>${[prep && `<span class="bad">원정 준비 소문</span>`, theirs && `<span class="bad" title="${CAUSE_TIP}">격문의 명분 ${theirs}개월</span>`].filter(Boolean).join(" ") || "-"}</td>` +
           `<td>${S.allies(state, f.id).filter((a) => a !== me).map((a) => state.forces[a].name).join(", ") || "-"}</td>` +
           `<td>${sw.give.length || sw.take.length ? `우리가 ${sw.give.length} · 저쪽이 ${sw.take.length}` : "-"}</td>` +
           `<td>${S.envoyDays(state, me, f.id)}일</td><td>${cell(f.id)}</td></tr>`;
@@ -199,6 +202,48 @@
     }
     $("#envEst").innerHTML = text;
   }
+
+  // ---------- 격문·선동 (js/manifesto.js) ----------
+  UI.showManifesto = function (fid) {
+    const me = state.playerForce;
+    const cap = state.cities[S.capitalOf(state, me)];
+    const who = S.manifestoMen(state, me);
+    if (!who.length) { UI.toast(`${cap.name}(세력 수도)에 쉬고 있는 무장이 없습니다. 군주는 직접 나서지 않습니다.`); return; }
+    const M = S.MANIFESTO, I = S.INCITE;
+    const bar = S.manifestoBar(state, me, fid), barI = S.inciteBar(state, me, fid);
+    const parts = S.causeParts(state, me, fid);
+    const left = S.causeLeft(state, me, fid);
+    const pens = who.slice().sort((a, b) => S.penOf(b) - S.penOf(a));
+    const agents = who.slice().sort((a, b) => b.plot - a.plot);
+    const towns = barI ? [] : S.inciteTargets(state, me, fid).sort((a, b) => S.inciteChance(state, agents[0], b) - S.inciteChance(state, agents[0], a));
+    const pick = (id, list, text) => `<select id="${id}">${list.map((o) => `<option value="${o.id}">${text(o)}</option>`).join("")}</select>`;
+    UI.openModal(title(`${S.forceName(state, fid)}을 향한 격문·선동`) +
+      `<h3>격문 ${left ? `<span class="good">명분 ${left}개월 남음</span>` : ""}</h3>` +
+      `<p class="hint">상대의 죄를 천하에 알리는 글입니다. 금 ${M.gold}이 듭니다. 통하면 우리와 맞닿은 상대 도시의 호족 협력이 ${M.hit.consent}, 유대가 얕은 상대 무장의 충성이 ${M.hit.loyalty} 떨어지고, ${M.months}개월 동안 명분을 얻습니다. ` +
+      `통하든 안 통하든 우호도가 ${-M.rel} 떨어집니다.</p>` +
+      `<div class="row"><label>명분</label><span>${parts.map((x) => `${x.label} ${UI.signed(x.v)}`).join(" · ") || `<span class="hint">내세울 것도 꺼릴 것도 없음</span>`}</span></div>` +
+      (bar ? `<p class="hint">지금은 격문을 띄울 수 없습니다. (${bar})</p>`
+        : `<div class="row"><label>글쓴이</label>${pick("mfWho", pens, (o) => `${o.name} (문장 ${S.penOf(o)})`)}</div>` +
+          `<div class="row"><label>전망</label><span id="mfEst" class="est"></span> <button data-action="doManifesto" data-force="${fid}">격문을 띄운다</button></div>`) +
+      `<h3>선동</h3><p class="hint">명분이 있는 동안 상대 땅의 불만을 부추겨 봉기를 일으킵니다. 금 ${I.gold}이 듭니다. 수도만 빼고 어느 도시든 노릴 수 있고, 치안이 나쁠수록 잘 일어나고 피해도 큽니다. 같은 도시는 ${I.wait}개월 뒤에 다시 노릴 수 있습니다.</p>` +
+      (barI ? `<p class="hint">지금은 선동할 수 없습니다. (${barI})</p>`
+        : !towns.length ? `<p class="hint">지금 선동할 수 있는 도시가 없습니다.</p>`
+        : `<div class="row"><label>맡길 사람</label>${pick("inWho", agents, (o) => `${o.name} (모략 ${o.plot})`)}</div>` +
+          `<div class="row"><label>도시</label>${pick("inCity", towns, (c) => `${c.name} (치안 ${c.order}, 병력 ${UI.troopsText(c)})`)}</div>` +
+          `<div class="row"><label>전망</label><span id="inEst" class="est"></span> <button data-action="doIncite" data-force="${fid}">선동한다</button></div>`) +
+      `<p class="hint">${cap.name}(세력 수도)의 금 ${fmt(cap.gold)}</p>` +
+      `<div class="footer"><button data-action="help" data-topic="diplomacy">외교 도움말</button> <button class="primary" data-action="diplomacy">돌아가기</button></div>`);
+    const update = () => {
+      if ($("#mfWho")) $("#mfEst").textContent = `통할 확률 ${S.manifestoChance(state, me, fid, state.officers[$("#mfWho").value])}%`;
+      if ($("#inWho")) {
+        const c = state.cities[$("#inCity").value];
+        const hurt = S.inciteLoss(UI.guess(c) ? Object.assign({}, c, { troops: UI.seen(c) }) : c);
+        $("#inEst").textContent = `봉기 확률 ${S.inciteChance(state, state.officers[$("#inWho").value], c)}% · 병사 약 ${hurt}명, 치안 ${I.order}, 금·군량 ${Math.round(I.store * 100)}% 피해`;
+      }
+    };
+    UI.modalOnInput = update;
+    update();
+  };
 
   // ---------- city and officer lists ----------
   // Each list can show one force (the player's by default), every force, or
@@ -740,6 +785,9 @@
       if (UI.result(S.proclaim(state, state.playerForce))) { if (state.forces[state.playerForce].realmAsk) UI.showRealmPick(); else UI.showCourt(); }
     },
     envoy: (d) => UI.showEnvoy(d.force),
+    manifesto: (d) => UI.showManifesto(d.force),
+    doManifesto: (d) => { if (UI.result(S.sendManifesto(state, state.playerForce, d.force, $("#mfWho").value))) UI.showManifesto(d.force); },
+    doIncite: (d) => { if (UI.result(S.incite(state, state.playerForce, $("#inWho").value, $("#inCity").value))) UI.showManifesto(d.force); },
     adviseEnvoy: (d) => { $("#envWho").value = d.oid; if (UI.modalOnInput) UI.modalOnInput(); },
     doEnvoy: (d) => {
       const f = envoyForm();
